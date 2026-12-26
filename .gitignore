@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.Python
+.venv/
+.venv*/
+
+# vmboot generated lab files. Each example is its own lab root.
+**/build/
+**/.vscode/
+**/vm/builder/
+**/vm/machines/*/profile.json
+**/vm/machines/*/Vagrantfile
+**/vm/machines/*/.generated/
+**/vm/machines/*/.vagrant/
+**/vm/guest/komodo/actions.json
+
+# Secrets stay on the machine that runs the lab
+secrets/
+**/secrets/
+.env
+.env.*
+!.env.example
+
+# Test and editor
+.pytest_cache/
+.ruff_cache/
+.idea/
+.DS_Store

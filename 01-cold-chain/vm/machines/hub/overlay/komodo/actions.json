@@ -1,0 +1,222 @@
+{
+  "scripts": {
+    "run": "const server = ARGS.server;\nconst command = ARGS.command;\nlet code = \"\";\nawait komodo.execute_server_terminal(\n  {\n    server: server,\n    terminal: \"vmboot-\" + String(command).replaceAll(\" \", \"-\"),\n    command: command,\n    init: { command: \"bash\", recreate: Types.TerminalRecreateMode.Always },\n  },\n  {\n    onLine: (l) => console.log(l),\n    onFinish: (c) => { code = String(c); },\n  },\n);\nif (code !== \"0\") throw new Error(`vmboot exited ${code}`);\n",
+    "wait": "const server = ARGS.server;\nconst deadline = Date.now() + 5 * 60 * 1000;\nlet status = \"\";\nwhile (Date.now() < deadline) {\n  const state = await komodo.read(\"GetServerState\", { server });\n  status = state.status;\n  if (status === Types.ServerState.Ok) break;\n  await new Promise((resolve) => setTimeout(resolve, 2000));\n}\nif (status !== Types.ServerState.Ok) {\n  throw new Error(`${server} did not report Ok`);\n}\n",
+    "running": "const server = ARGS.server;\nconst state = await komodo.read(\"GetServerState\", { server });\nif (state.status !== Types.ServerState.Ok) {\n  throw new Error(`${server} is not running`);\n}\n",
+    "deploy": "const SERVER = \"coldchain-hub\";\nconst STACK = \"tower\";\nconst servers = await komodo.read(\"ListServers\", {});\nconst server = (servers || []).find((item) => item.name === SERVER);\nif (!server) throw new Error(`${SERVER} is not a Komodo server`);\nconst config = {\n  server_id: server.id,\n  files_on_host: true,\n  run_directory: \"/etc/komodo/stacks/tower\",\n  file_paths: [\"compose.yaml\"],\n  project_name: \"tower\",\n};\nlet existing = null;\ntry {\n  existing = await komodo.read(\"GetStack\", { stack: STACK });\n} catch (err) {\n  existing = null;\n}\nif (existing && existing.id) {\n  console.log(\"Updating stack tower\");\n  await komodo.write(\"UpdateStack\", { id: existing.id, config });\n} else {\n  console.log(\"Creating stack tower\");\n  await komodo.write(\"CreateStack\", { name: STACK, config });\n}\nconsole.log(\"Deploying stack tower\");\nif (typeof komodo.execute_and_poll === \"function\") {\n  await komodo.execute_and_poll(\"DeployStack\", { stack: STACK });\n} else {\n  await komodo.execute(\"DeployStack\", { stack: STACK });\n}\n"
+  },
+  "actions": [
+    {
+      "name": "vmboot-pull-images-hub",
+      "script": "run",
+      "arguments": {
+        "server": "coldchain-hub",
+        "command": "vmboot guest pull-images"
+      }
+    },
+    {
+      "name": "vmboot-update-containers-hub",
+      "script": "run",
+      "arguments": {
+        "server": "coldchain-hub",
+        "command": "vmboot guest update-containers"
+      }
+    },
+    {
+      "name": "tower-deploy",
+      "script": "deploy",
+      "arguments": {}
+    },
+    {
+      "name": "tower-status",
+      "script": "run",
+      "arguments": {
+        "server": "coldchain-hub",
+        "command": "set -eu; for i in $(seq 1 30); do status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' tower 2>/dev/null || true); echo tower ${status:-missing}; if [ \"$status\" = healthy ]; then exit 0; fi; sleep 2; done; exit 1"
+      }
+    },
+    {
+      "name": "tower-crash",
+      "script": "run",
+      "arguments": {
+        "server": "coldchain-hub",
+        "command": "set -eu; docker kill tower; echo crashed tower"
+      }
+    },
+    {
+      "name": "tower-recovery-drill",
+      "script": "run",
+      "arguments": {
+        "server": "coldchain-hub",
+        "command": "set -eu; id_of() { docker exec coldchain-plane-tailscale-1 tailscale status --json | tr ',' '\\n' | grep '\"ID\"' | head -1; }; before=$(id_of); echo \"tailscale id before: $before\"; docker kill tower; ok=0; for i in $(seq 1 30); do status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' tower 2>/dev/null || true); echo tower ${status:-missing}; if [ \"$status\" = healthy ]; then ok=1; break; fi; sleep 2; done; if [ \"$ok\" != 1 ]; then echo tower did not recover; exit 1; fi; after=$(id_of); echo \"tailscale id after: $after\"; if [ \"$before\" != \"$after\" ]; then echo Tailscale device id changed; exit 1; fi; echo recovery drill passed"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "name": "vmboot-apply-hub",
+      "stages": [
+        {
+          "name": "pull",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "vmboot-pull-images-hub"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "vmboot-update-containers-hub"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "vmboot-pull-images-all",
+      "stages": [
+        {
+          "name": "pull",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "vmboot-pull-images-hub"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "vmboot-update-containers-all",
+      "stages": [
+        {
+          "name": "pull",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunProcedure",
+                "params": {
+                  "procedure": "vmboot-pull-images-all"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "vmboot-update-containers-hub"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "vmboot-apply-all",
+      "stages": [
+        {
+          "name": "update",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunProcedure",
+                "params": {
+                  "procedure": "vmboot-update-containers-all"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tower-deploy-and-check",
+      "stages": [
+        {
+          "name": "deploy",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "tower-deploy"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "check",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "tower-status"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tower-recovery-drill",
+      "stages": [
+        {
+          "name": "drill",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "tower-recovery-drill"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
