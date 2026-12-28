@@ -33,7 +33,7 @@ Open `https://personal-hub.<tailnet>.ts.net/notes/`.
 - macOS: `brew install qemu` and `vagrant plugin install vagrant-qemu --plugin-version 0.8.0`
 - Linux: `sudo apt-get install -y qemu-system-x86 libvirt-daemon-system libvirt-clients`, membership in the `libvirt` group, and `vagrant plugin install vagrant-libvirt --plugin-version 0.12.2`
 
-The CLI, guest image, and box are pinned to `0.0.20261228145955`. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into `python:3.12.16-slim`.
+The CLI, guest image, and box are pinned to `0.0.20261228160637`. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into `python:3.12.16-slim`.
 
 ## 1. Define the lab
 
@@ -131,6 +131,16 @@ Tailscale is the private door. Caddy splits one HTTPS name into notes, Komodo, a
 ## Make it yours
 
 Swap `vm/guest/stacks/notes/` for your own Compose service, keep the Caddy route, and add Komodo actions in `vm/komodo/actions.json`. A second VM is another `[[vms]]` block. Once another guest can take stacks, vmboot deploys those stacks there and leaves the core VM as the control plane.
+
+## Notes without Komodo
+
+The default inventory keeps `core_vm = "hub"` so this first server includes Komodo and Dozzle. Drop that line when you only want the notes server.
+
+1. Remove `core_vm = "hub"` from `vm/inventory.toml`.
+2. Copy `vm/guest/docker-admin/routes-notes.Caddyfile` over `vm/guest/docker-admin/routes.Caddyfile`. `/` and `/notes/` then both open the notes app.
+3. Delete `vm/komodo/actions.json`.
+
+Create still brings the notes app up. A guest with no `core_vm` starts the listed stacks itself. Open `https://personal-hub.<tailnet>.ts.net/` or `/notes/`.
 
 ## Limits
 

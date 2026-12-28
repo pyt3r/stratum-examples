@@ -1,0 +1,4 @@
+# One compose file per line, relative to the guest work directory.
+# vmboot copies each file to /etc/komodo/stacks/<name>/compose.yaml.
+# This lab lists multi-app in KOMODO_STACK_SERVERS, so create deploys the stack onto the app guest.
+stacks/notes/compose.yaml

@@ -1,0 +1,39 @@
+# Lab inventory. vmboot host render writes vm/machines/<name>/profile.json from this file.
+# Tailscale hostname is coldchain-hub. The tag is tag:coldchain-hub.
+# Set tailnet to your Tailscale tailnet name. On Linux, set hosts.local.platform to "linux".
+
+[lab]
+title = "Cold Chain"
+tailnet = "replace-with-tailnet"
+vmboot_image = "pyt3r/vmboot:0.0.20261228160637"
+vmboot_source = "ghcr"
+image_source = "ghcr"
+box = "stratum/agent"
+box_version = "0.0.20261228160637"
+public_boxes = "https://pyt3r.github.io/stratum-vmboot/boxes"
+ghcr_domain = "ghcr.io"
+ghcr_user = "replace-with-github-user"
+core_vm = "hub"
+name_prefix = "coldchain"
+
+[guest]
+slug = "coldchain"
+work_dir = "/work/coldchain"
+compose_project = "coldchain-plane"
+
+[hosts.local]
+platform = "darwin"
+
+[[vms]]
+name = "hub"
+role = "hub"
+host = "local"
+order = 10
+sync = "copy"
+cpus = 2
+memory = 4096
+urls = [
+  "https://coldchain-hub.replace-with-tailnet.ts.net/",
+  "https://coldchain-hub.replace-with-tailnet.ts.net/dozzle",
+  "https://coldchain-hub.replace-with-tailnet.ts.net/tower/",
+]

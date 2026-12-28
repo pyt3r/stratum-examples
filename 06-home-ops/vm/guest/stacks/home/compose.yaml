@@ -1,0 +1,71 @@
+# Home dashboard and simulated sensors. Caddy reaches home on the plane network.
+name: home
+
+services:
+  sensors:
+    image: python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+    container_name: sensors
+    restart: unless-stopped
+    working_dir: /app
+    command: ["python", "sensors.py"]
+    environment:
+      SENSORS_HOST: "0.0.0.0"
+      SENSORS_PORT: "8080"
+    volumes:
+      - /work/homeops/stacks/home/app:/app:ro
+    networks:
+      - plane
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  home:
+    image: python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+    container_name: home
+    restart: unless-stopped
+    working_dir: /app
+    command: ["python", "home.py"]
+    environment:
+      HOME_DATA: /data
+      HOME_HOST: "0.0.0.0"
+      HOME_PORT: "8080"
+      SENSORS_URL: http://sensors:8080
+      KOMODO_URL: http://tailscale:9120
+      DOZZLE_URL: http://tailscale:8080/dozzle/
+    volumes:
+      - /work/homeops/stacks/home/app:/app:ro
+      - home-data:/data
+    networks:
+      - plane
+    depends_on:
+      sensors:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+networks:
+  plane:
+    name: homeops-plane_default
+    external: true
+
+volumes:
+  home-data:

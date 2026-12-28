@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home Operations</title>
+  <style>
+    :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
+    body { margin: 0; background: #10161d; color: #e8eef5; }
+    header, main { max-width: 960px; margin: 0 auto; padding: 1.25rem; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
+    p.lead { margin: 0; color: #9fb0c3; }
+    nav { display: flex; gap: 0.5rem; margin: 1.25rem 0; }
+    nav button { padding: 0.4rem 0.7rem; }
+    nav button.active { background: #2b6cb0; color: #fff; border: 0; }
+    section { display: none; }
+    section.active { display: block; }
+    .card { background: #18222d; border: 1px solid #243140; padding: 0.9rem 1rem; margin: 0.75rem 0; }
+    .ok { color: #8ee0b0; }
+    .bad { color: #ffb4a8; }
+    .warn { color: #f6d58b; }
+    .label { color: #9fb0c3; font-size: 0.85rem; }
+    ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+    a { color: #9ecbff; }
+    #events { font-family: ui-monospace, monospace; font-size: 0.85rem; color: #c5d2e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Home Operations</h1>
+    <p class="lead">A house board on one VM. House readings are simulated. Service health is live.</p>
+  </header>
+  <main>
+    <nav>
+      <button type="button" data-tab="overview" class="active">Overview</button>
+      <button type="button" data-tab="services">Services</button>
+      <button type="button" data-tab="actions">Actions</button>
+    </nav>
+    <section id="overview" class="active"></section>
+    <section id="services"></section>
+    <section id="actions"></section>
+  </main>
+  <script>
+    const tabs = document.querySelectorAll("nav button");
+    tabs.forEach((button) => {
+      button.addEventListener("click", () => {
+        tabs.forEach((item) => item.classList.remove("active"));
+        document.querySelectorAll("section").forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        document.getElementById(button.dataset.tab).classList.add("active");
+      });
+    });
+
+    function list(items, empty) {
+      if (!items.length) return `<p class="ok">${empty}</p>`;
+      return `<ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
+    }
+
+    async function refresh() {
+      const overview = await fetch("api/overview").then((r) => r.json());
+      const services = await fetch("api/services").then((r) => r.json());
+      const actions = await fetch("api/actions").then((r) => r.json());
+      const readings = overview.readings || {};
+      document.getElementById("overview").innerHTML = `
+        <div class="card">
+          <div class="label">House · simulated</div>
+          <p>HVAC ${readings.hvac_c ?? "—"} C, ${readings.hvac_mode || "unknown"}.
+             Leak ${readings.leak || "unknown"}. Door ${readings.door || "unknown"}.
+             Alarm ${readings.alarm || "unknown"}.</p>
+        </div>
+        <div class="card"><div class="label">Healthy</div>${list(overview.healthy, "Nothing healthy yet.")}</div>
+        <div class="card"><div class="label">Broken</div>${list(overview.broken, "Nothing is broken.")}</div>
+        <div class="card"><div class="label">Needs attention</div>${list(overview.attention, "Nothing needs attention.")}</div>
+        <div class="card"><div class="label">Maintenance reminders</div>${list(overview.reminders, "No reminders.")}</div>
+        <div class="card"><div class="label">Events</div>
+          <div id="events">${(overview.events || []).map((e) => `<div>${e.at} ${e.kind}: ${e.detail}</div>`).join("") || "No events yet."}</div>
+        </div>`;
+      document.getElementById("services").innerHTML = Object.entries(services.checks).map(([name, check]) => `
+        <div class="card">
+          <div class="label">${name} · live HTTP check</div>
+          <p class="${check.ok ? "ok" : "bad"}">${check.ok ? "answering" : "down"} — ${check.detail}</p>
+        </div>`).join("");
+      document.getElementById("actions").innerHTML = `
+        <div class="card">
+          <p>These run in Komodo. This page does not hold the Docker socket or a Komodo login.</p>
+          <p><a href="${actions.komodo}">Open Komodo</a></p>
+          <ul>${actions.actions.map((item) => `<li><strong>${item.name}</strong> — ${item.detail}</li>`).join("")}</ul>
+        </div>`;
+    }
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>

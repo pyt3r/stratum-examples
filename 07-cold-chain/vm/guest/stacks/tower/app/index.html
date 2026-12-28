@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cold Chain Control Tower</title>
+  <style>
+    :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
+    body { margin: 0; background: #0f1720; color: #e8eef5; }
+    header, main { max-width: 960px; margin: 0 auto; padding: 1.25rem; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
+    p.lead { margin: 0; color: #9fb0c3; }
+    table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; }
+    th, td { text-align: left; padding: 0.55rem 0.4rem; border-bottom: 1px solid #243140; }
+    .alarm { color: #ffb4a8; font-weight: 600; }
+    .ok { color: #8ee0b0; }
+    .rerouted { color: #9ecbff; }
+    button { margin-right: 0.35rem; padding: 0.3rem 0.55rem; }
+    #events { font-family: ui-monospace, monospace; font-size: 0.85rem; color: #c5d2e0; }
+    .crash { margin-top: 1.5rem; background: #5a1f1f; color: #fff; border: 0; padding: 0.55rem 0.8rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Cold Chain Control Tower</h1>
+    <p class="lead">Vaccines, tuna, and gelato on one depot board. Alarms stay here if the uplink drops.</p>
+  </header>
+  <main>
+    <table>
+      <thead>
+        <tr><th>Shipment</th><th>Cargo</th><th>Site</th><th>Temp</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <h2>Events</h2>
+    <div id="events"></div>
+    <button class="crash" id="crash" type="button">Crash this container</button>
+  </main>
+  <script>
+    async function refresh() {
+      const state = await fetch("api/state").then((r) => r.json());
+      const rows = document.getElementById("rows");
+      rows.innerHTML = state.shipments.map((s) => `
+        <tr>
+          <td>${s.id}</td>
+          <td>${s.cargo}</td>
+          <td>${s.site}</td>
+          <td>${s.temperature.toFixed(1)} C</td>
+          <td class="${s.status}">${s.status}</td>
+          <td>
+            <button data-ack="${s.id}">Ack</button>
+            <button data-reroute="${s.id}">Reroute</button>
+          </td>
+        </tr>`).join("");
+      document.getElementById("events").innerHTML = state.events.map((e) =>
+        `<div>${e.at} ${e.kind} ${e.shipment_id}: ${e.detail}</div>`
+      ).join("") || "<div>No events yet.</div>";
+    }
+    document.body.addEventListener("click", async (event) => {
+      const ack = event.target.getAttribute("data-ack");
+      const reroute = event.target.getAttribute("data-reroute");
+      if (ack) await fetch("api/ack?id=" + encodeURIComponent(ack), { method: "POST" });
+      if (reroute) await fetch("api/reroute?id=" + encodeURIComponent(reroute), { method: "POST" });
+      if (ack || reroute) refresh();
+    });
+    document.getElementById("crash").addEventListener("click", async () => {
+      await fetch("crash", { method: "POST" });
+    });
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+{
+  "actions": [
+    {
+      "name": "tower-status",
+      "script": "run",
+      "arguments": {
+        "server": "coldchain-hub",
+        "command": "set -eu; docker exec tower python -c 'import json,urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/health\", timeout=3); state=json.load(urllib.request.urlopen(\"http://127.0.0.1:8080/api/state\", timeout=3)); print(\"tower healthy\"); print(len(state[\"shipments\"]), \"shipments\")'"
+      }
+    },
+    {
+      "name": "tower-redeploy",
+      "script": "run",
+      "arguments": {
+        "server": "coldchain-hub",
+        "command": "vmboot guest sync-stacks --redeploy"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "name": "tower-status",
+      "stages": [
+        {
+          "name": "status",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "tower-status"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tower-redeploy",
+      "stages": [
+        {
+          "name": "redeploy",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "tower-redeploy"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

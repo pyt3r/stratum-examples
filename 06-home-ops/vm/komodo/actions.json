@@ -1,0 +1,90 @@
+{
+  "actions": [
+    {
+      "name": "home-status",
+      "script": "run",
+      "arguments": {
+        "server": "homeops-hub",
+        "command": "set -eu; docker exec sensors python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/health\", timeout=3)'; echo sensors healthy; docker exec home python -c 'import json,urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/health\", timeout=3); checks=json.load(urllib.request.urlopen(\"http://127.0.0.1:8080/api/services\", timeout=3))[\"checks\"];\nfor key, check in checks.items():\n    print(key, \"up\" if check[\"ok\"] else \"down\")\n    if not check[\"ok\"]:\n        raise SystemExit(key + \" is down\")'"
+      }
+    },
+    {
+      "name": "home-restart-sensors",
+      "script": "run",
+      "arguments": {
+        "server": "homeops-hub",
+        "command": "set -eu; docker restart sensors; for i in $(seq 1 30); do status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' sensors 2>/dev/null || true); echo sensors ${status:-missing}; if [ \"$status\" = healthy ]; then exit 0; fi; sleep 2; done; exit 1"
+      }
+    },
+    {
+      "name": "home-redeploy",
+      "script": "run",
+      "arguments": {
+        "server": "homeops-hub",
+        "command": "vmboot guest sync-stacks --redeploy"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "name": "home-status",
+      "stages": [
+        {
+          "name": "status",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "home-status"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "home-restart-sensors",
+      "stages": [
+        {
+          "name": "restart",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "home-restart-sensors"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "home-redeploy",
+      "stages": [
+        {
+          "name": "redeploy",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "home-redeploy"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
