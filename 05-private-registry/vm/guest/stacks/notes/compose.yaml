@@ -1,0 +1,36 @@
+# Notes app pulled from the lab registry. Caddy reaches notes on the plane network.
+name: notes
+
+services:
+  notes:
+    image: ${STRATUM_IMAGE_NOTES:?set STRATUM_IMAGE_NOTES in .env}
+    container_name: notes
+    restart: unless-stopped
+    environment:
+      NOTES_DATA: /data
+      NOTES_HOST: "0.0.0.0"
+      NOTES_PORT: "8080"
+    volumes:
+      - notes-data:/data
+    networks:
+      - plane
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+networks:
+  plane:
+    name: registry-plane_default
+    external: true
+
+volumes:
+  notes-data:

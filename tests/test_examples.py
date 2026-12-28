@@ -17,6 +17,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LAB = ROOT / "01-personal-server"
 MULTI = ROOT / "02-multi-vm"
+RECOVER = ROOT / "03-recovery"
+DEV = ROOT / "04-development"
+REGISTRY = ROOT / "05-private-registry"
 HOME = ROOT / "06-home-ops"
 COLD = ROOT / "07-cold-chain"
 IMAGE = (
@@ -438,6 +441,311 @@ class MultiVmLabTests(unittest.TestCase):
             self.assertTrue(
                 (lab / "vm" / "machines" / "app" / "overlay" / "docker-admin" / "routes.Caddyfile").is_file()
             )
+        finally:
+            raw.cleanup()
+
+
+class RecoveryLabTests(unittest.TestCase):
+    def test_inventory_pins_and_crash_files(self):
+        text = (RECOVER / "vm" / "inventory.toml").read_text()
+        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn(f'box_version = "{VERSION}"', text)
+        self.assertIn('core_vm = "hub"', text)
+        self.assertIn('name_prefix = "recover"', text)
+        self.assertEqual((RECOVER / "requirements.txt").read_text().strip(), f"vmboot=={VERSION}")
+        compose = (RECOVER / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
+        self.assertIn("notes-data:/data", compose)
+        self.assertIn("/work/recover/stacks/notes/app", compose)
+        notes = (RECOVER / "vm" / "guest" / "stacks" / "notes" / "app" / "notes.py").read_text()
+        self.assertIn('path == "/crash"', notes)
+        self.assertIn("os._exit(1)", notes)
+        payload = json.loads((RECOVER / "vm" / "komodo" / "actions.json").read_text())
+        names = {row["name"] for row in payload["actions"]}
+        self.assertEqual(names, {"notes-status", "notes-crash", "notes-recovery-drill"})
+        self.assertFalse((RECOVER / "vm" / "machines" / "hub" / "overlay").exists())
+
+    def test_render_with_pinned_vmboot(self):
+        raw, lab = copy_lab(RECOVER)
+        try:
+            render_lab(lab)
+            vm_env = (lab / "vm" / "machines" / "hub" / ".generated" / "vm.env").read_text()
+            self.assertIn("TS_HOSTNAME=recover-hub", vm_env)
+            self.assertIn("KOMODO_STACK_SERVERS=recover-hub", vm_env)
+            generated = json.loads((lab / "vm" / "guest" / "komodo" / "actions.json").read_text())
+            names = {row["name"] for row in generated["actions"]}
+            self.assertIn("notes-crash", names)
+            self.assertIn("notes-recovery-drill", names)
+        finally:
+            raw.cleanup()
+
+    def test_crash_keeps_sqlite(self):
+        app = RECOVER / "vm" / "guest" / "stacks" / "notes" / "app"
+        with tempfile.TemporaryDirectory() as raw:
+            data = Path(raw)
+            env = os.environ.copy()
+            env["NOTES_DATA"] = str(data)
+            env["NOTES_HOST"] = "127.0.0.1"
+            env["NOTES_PORT"] = "18082"
+            proc = subprocess.Popen(
+                [sys.executable, "notes.py"],
+                cwd=app,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                self._wait_health("http://127.0.0.1:18082/health")
+                status, created = request_json(
+                    "http://127.0.0.1:18082/api/notes",
+                    method="POST",
+                    payload={"title": "Keep", "body": "Volume"},
+                )
+                self.assertEqual(status, 201)
+                note_id = created["id"]
+                try:
+                    urllib.request.urlopen("http://127.0.0.1:18082/crash", timeout=2)
+                except (urllib.error.URLError, TimeoutError, ConnectionError):
+                    pass
+                proc.wait(timeout=5)
+                self.assertIsNotNone(proc.returncode)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=5)
+
+            proc = subprocess.Popen(
+                [sys.executable, "notes.py"],
+                cwd=app,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                self._wait_health("http://127.0.0.1:18082/health")
+                status, listed = request_json("http://127.0.0.1:18082/api/notes")
+                self.assertEqual(status, 200)
+                self.assertEqual(listed["notes"][0]["id"], note_id)
+                self.assertEqual(listed["notes"][0]["title"], "Keep")
+                self.assertTrue((data / "notes.db").is_file())
+            finally:
+                proc.kill()
+                proc.wait(timeout=5)
+
+    def test_compose_crash_keeps_volume(self):
+        if not docker_available():
+            self.skipTest("Docker is not available")
+        compose = RECOVER / "vm" / "guest" / "stacks" / "notes" / "compose.yaml"
+        app = RECOVER / "vm" / "guest" / "stacks" / "notes" / "app"
+        project = "notes-recovery"
+        network = "recover-plane_default"
+        run(["docker", "network", "create", network], check=False)
+        with tempfile.TemporaryDirectory() as raw:
+            override = Path(raw) / "override.yaml"
+            override.write_text(
+                "\n".join(
+                    [
+                        "services:",
+                        "  notes:",
+                        "    volumes:",
+                        f"      - {app}:/app:ro",
+                        "      - notes-data:/data",
+                        "",
+                    ]
+                )
+            )
+            try:
+                run(
+                    [
+                        "docker",
+                        "compose",
+                        "-p",
+                        project,
+                        "-f",
+                        str(compose),
+                        "-f",
+                        str(override),
+                        "up",
+                        "-d",
+                    ]
+                )
+                self._wait_container_healthy("notes")
+                run(
+                    [
+                        "docker",
+                        "exec",
+                        "notes",
+                        "python",
+                        "-c",
+                        "import json,urllib.request; req=urllib.request.Request('http://127.0.0.1:8080/api/notes', data=json.dumps({'title':'Keep','body':'Crash'}).encode(), headers={'Content-Type':'application/json'}, method='POST'); urllib.request.urlopen(req, timeout=3)",
+                    ]
+                )
+                run(
+                    [
+                        "docker",
+                        "exec",
+                        "notes",
+                        "python",
+                        "-c",
+                        "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/crash', timeout=3)",
+                    ],
+                    check=False,
+                )
+                self._wait_container_healthy("notes")
+                listed = run(
+                    [
+                        "docker",
+                        "exec",
+                        "notes",
+                        "python",
+                        "-c",
+                        "import json,urllib.request; print(json.load(urllib.request.urlopen('http://127.0.0.1:8080/api/notes', timeout=3))['notes'][0]['title'])",
+                    ]
+                )
+                self.assertEqual(listed.stdout.strip(), "Keep")
+            finally:
+                run(
+                    [
+                        "docker",
+                        "compose",
+                        "-p",
+                        project,
+                        "-f",
+                        str(compose),
+                        "-f",
+                        str(override),
+                        "down",
+                        "-v",
+                    ],
+                    check=False,
+                )
+
+    def _wait_health(self, url):
+        deadline = time.time() + 10
+        last = None
+        while time.time() < deadline:
+            try:
+                with urllib.request.urlopen(url, timeout=1) as response:
+                    if response.status == 200:
+                        return
+            except (urllib.error.URLError, TimeoutError) as exc:
+                last = exc
+            time.sleep(0.2)
+        raise AssertionError(f"{url} did not become healthy: {last}")
+
+    def _wait_container_healthy(self, name):
+        deadline = time.time() + 60
+        last = ""
+        while time.time() < deadline:
+            result = run(
+                [
+                    "docker",
+                    "inspect",
+                    "-f",
+                    "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}",
+                    name,
+                ],
+                check=False,
+            )
+            last = (result.stdout or result.stderr).strip()
+            if last == "healthy":
+                return
+            time.sleep(2)
+        logs = run(["docker", "logs", name], check=False)
+        raise AssertionError(f"{name} was {last}\n{logs.stdout}\n{logs.stderr}")
+
+
+class DevelopmentLabTests(unittest.TestCase):
+    def test_inventory_mounts_and_has_no_overlay(self):
+        text = (DEV / "vm" / "inventory.toml").read_text()
+        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn('core_vm = "dev"', text)
+        self.assertIn('name_prefix = "devlab"', text)
+        self.assertIn('sync = "mount"', text)
+        self.assertEqual((DEV / "requirements.txt").read_text().strip(), f"vmboot=={VERSION}")
+        self.assertFalse((DEV / "vm" / "machines" / "dev" / "overlay").exists())
+        html = (DEV / "vm" / "guest" / "stacks" / "notes" / "app" / "index.html").read_text()
+        self.assertIn("Edit this sentence on the host, then reload the page.", html)
+        compose = (DEV / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
+        self.assertIn("/work/devlab/stacks/notes/app", compose)
+
+    def test_render_with_pinned_vmboot(self):
+        raw, lab = copy_lab(DEV)
+        try:
+            render_lab(lab)
+            vm_env = (lab / "vm" / "machines" / "dev" / ".generated" / "vm.env").read_text()
+            self.assertIn("TS_HOSTNAME=devlab-dev", vm_env)
+            self.assertIn("TS_TAG=devlab-dev", vm_env)
+            self.assertIn("KOMODO_STACK_SERVERS=devlab-dev", vm_env)
+            profile = json.loads((lab / "vm" / "machines" / "dev" / "profile.json").read_text())
+            self.assertEqual(profile["sync"], "mount")
+            assembled = (lab / "build" / "guest" / "stacks" / "notes" / "app" / "index.html").read_text()
+            self.assertIn("Edit this sentence on the host, then reload the page.", assembled)
+        finally:
+            raw.cleanup()
+
+
+class PrivateRegistryLabTests(unittest.TestCase):
+    def test_inventory_registry_fields_and_artifacts(self):
+        text = (REGISTRY / "vm" / "inventory.toml").read_text()
+        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn('vmboot_source = "ghcr"', text)
+        self.assertIn('image_source = "registry"', text)
+        self.assertIn('registry_vm = "registry"', text)
+        self.assertIn('image_namespace = "registry"', text)
+        self.assertIn('name_prefix = "registry"', text)
+        self.assertNotIn("core_vm", text)
+        self.assertIn('name = "registry"', text)
+        self.assertIn('name = "app"', text)
+        self.assertIn('path = "packages/notes"', text)
+        self.assertIn('context = "web/notes"', text)
+        self.assertEqual((REGISTRY / "requirements.txt").read_text().strip(), f"vmboot=={VERSION}")
+        dockerfile = (REGISTRY / "web" / "notes" / "Dockerfile").read_text()
+        self.assertIn("PACKAGE_INDEX_URL", dockerfile)
+        self.assertIn("PACKAGE_VERSION", dockerfile)
+        self.assertIn("IMAGE_VERSION", dockerfile)
+        compose = (REGISTRY / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
+        self.assertIn("STRATUM_IMAGE_NOTES", compose)
+        self.assertNotIn("/app:ro", compose)
+        self.assertTrue((REGISTRY / "packages" / "notes" / "pyproject.toml").is_file())
+        overlay = (REGISTRY / "vm" / "machines" / "registry" / "overlay" / "stacks" / "list").read_text()
+        self.assertNotIn("stacks/notes/compose.yaml", overlay)
+
+    def test_package_imports(self):
+        src = str(REGISTRY / "packages" / "notes" / "src")
+        sys.path.insert(0, src)
+        try:
+            import notes
+            from notes.server import main
+
+            self.assertTrue(callable(notes.main))
+            self.assertTrue(callable(main))
+        finally:
+            if sys.path and sys.path[0] == src:
+                sys.path.pop(0)
+            sys.modules.pop("notes", None)
+            sys.modules.pop("notes.server", None)
+
+    def test_render_sets_registry_image(self):
+        raw, lab = copy_lab(REGISTRY)
+        try:
+            render_lab(lab)
+            registry = (lab / "vm" / "machines" / "registry" / ".generated" / "vm.env").read_text()
+            app = (lab / "vm" / "machines" / "app" / ".generated" / "vm.env").read_text()
+            self.assertIn("TS_HOSTNAME=registry-registry", registry)
+            self.assertIn("TS_HOSTNAME=registry-app", app)
+            self.assertIn("STRATUM_PROFILES=registry", registry)
+            self.assertIn("ROUTES_FILE=routes-registry.Caddyfile", registry)
+            self.assertIn("STRATUM_PROFILES=\n", app)
+            self.assertNotIn("KOMODO_STACK_SERVERS", app)
+            self.assertIn(
+                "STRATUM_IMAGE_NOTES=registry-registry.replace-with-tailnet.ts.net/registry/notes:latest",
+                app,
+            )
+            self.assertIn("STRATUM_REGISTRY=registry-registry.replace-with-tailnet.ts.net", app)
+            assembled = (
+                lab / "build" / "guest" / "stacks" / "notes" / "compose.yaml"
+            ).read_text()
+            self.assertIn("STRATUM_IMAGE_NOTES", assembled)
         finally:
             raw.cleanup()
 

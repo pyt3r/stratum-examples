@@ -1,0 +1,4 @@
+# One compose file per line, relative to the guest work directory.
+# vmboot copies each file to /etc/komodo/stacks/<name>/compose.yaml.
+# This one-VM lab lists devlab-dev in KOMODO_STACK_SERVERS, so create deploys the stack.
+stacks/notes/compose.yaml

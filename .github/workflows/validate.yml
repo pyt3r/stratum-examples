@@ -20,6 +20,9 @@ jobs:
       - run: |
           python -m pip install -r 01-personal-server/requirements.txt
           python -m pip install -r 02-multi-vm/requirements.txt
+          python -m pip install -r 03-recovery/requirements.txt
+          python -m pip install -r 04-development/requirements.txt
+          python -m pip install -r 05-private-registry/requirements.txt
           python -m pip install -r 06-home-ops/requirements.txt
           python -m pip install -r 07-cold-chain/requirements.txt
       - run: python -m unittest tests/test_examples.py

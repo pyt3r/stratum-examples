@@ -1,0 +1,4 @@
+# One compose file per line, relative to the guest work directory.
+# This lab has no core_vm, so create starts the listed stacks on the guest itself.
+# The registry overlay replaces this list so only the app guest starts notes.
+stacks/notes/compose.yaml
