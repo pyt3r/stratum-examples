@@ -1,0 +1,50 @@
+# Lab inventory. vmboot host render writes vm/machines/<name>/profile.json from this file.
+# Tailscale hostnames are multi-hub and multi-app. Tags are tag:multi-hub and tag:multi-app.
+# Set tailnet to your Tailscale tailnet name. On Linux, set hosts.local.platform to "linux".
+
+[lab]
+title = "Multi VM"
+tailnet = "replace-with-tailnet"
+vmboot_image = "pyt3r/vmboot:0.0.20261228160637"
+vmboot_source = "ghcr"
+image_source = "ghcr"
+box = "stratum/agent"
+box_version = "0.0.20261228160637"
+public_boxes = "https://pyt3r.github.io/stratum-vmboot/boxes"
+ghcr_domain = "ghcr.io"
+ghcr_user = "replace-with-github-user"
+core_vm = "hub"
+name_prefix = "multi"
+
+[guest]
+slug = "multi"
+work_dir = "/work/multi"
+compose_project = "multi-plane"
+
+[hosts.local]
+platform = "darwin"
+
+[[vms]]
+name = "hub"
+role = "hub"
+host = "local"
+order = 10
+sync = "copy"
+cpus = 2
+memory = 4096
+urls = [
+  "https://multi-hub.replace-with-tailnet.ts.net/",
+  "https://multi-hub.replace-with-tailnet.ts.net/dozzle",
+]
+
+[[vms]]
+name = "app"
+role = "app"
+host = "local"
+order = 20
+sync = "copy"
+cpus = 2
+memory = 2048
+urls = [
+  "https://multi-app.replace-with-tailnet.ts.net/notes/",
+]

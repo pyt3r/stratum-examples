@@ -1,0 +1,13 @@
+:8444 {
+	handle /dozzle* {
+		reverse_proxy 127.0.0.1:8080 {
+			flush_interval -1
+		}
+	}
+	handle_path /home* {
+		reverse_proxy home:8080
+	}
+	handle {
+		reverse_proxy 127.0.0.1:9120
+	}
+}

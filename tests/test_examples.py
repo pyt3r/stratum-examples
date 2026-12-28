@@ -16,11 +16,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LAB = ROOT / "01-personal-server"
+MULTI = ROOT / "02-multi-vm"
+HOME = ROOT / "06-home-ops"
+COLD = ROOT / "07-cold-chain"
 IMAGE = (
     "python:3.12.16-slim@"
     "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76"
 )
-VERSION = "0.0.20261228145955"
+VERSION = "0.0.20261228160637"
 
 
 def run(command, cwd=None, check=True, env=None):
@@ -339,6 +342,183 @@ class PersonalServerLabTests(unittest.TestCase):
             time.sleep(2)
         logs = run(["docker", "logs", name], check=False)
         raise AssertionError(f"{name} was {last}\n{logs.stdout}\n{logs.stderr}")
+
+
+def copy_lab(source):
+    raw = tempfile.TemporaryDirectory()
+    lab = Path(raw.name) / "lab"
+    shutil.copytree(
+        source,
+        lab,
+        ignore=shutil.ignore_patterns("build", ".generated", ".vagrant", "secrets", ".venv"),
+    )
+    return raw, lab
+
+
+def render_lab(lab):
+    vmboot = shutil.which("vmboot")
+    if not vmboot:
+        raise AssertionError("vmboot is not on PATH")
+    env = os.environ.copy()
+    env["PATH"] = str(Path(vmboot).parent) + os.pathsep + env.get("PATH", "")
+    run([vmboot, "host", "render"], cwd=lab, env=env)
+    return vmboot
+
+
+class PersonalServerOptionalKomodoTests(unittest.TestCase):
+    def test_notes_only_caddyfile_sends_root_to_notes(self):
+        text = (LAB / "vm" / "guest" / "docker-admin" / "routes-notes.Caddyfile").read_text()
+        self.assertIn("handle_path /notes*", text)
+        self.assertIn("reverse_proxy notes:8080", text)
+        self.assertNotIn("9120", text)
+        self.assertNotIn("dozzle", text)
+
+    def test_render_without_core_vm_starts_unmanaged(self):
+        raw, lab = copy_lab(LAB)
+        try:
+            inventory = lab / "vm" / "inventory.toml"
+            inventory.write_text(inventory.read_text().replace('core_vm = "hub"\n', ""))
+            (lab / "vm" / "komodo" / "actions.json").unlink()
+            generated_actions = lab / "vm" / "guest" / "komodo" / "actions.json"
+            if generated_actions.exists():
+                generated_actions.unlink()
+            routes = lab / "vm" / "guest" / "docker-admin" / "routes.Caddyfile"
+            routes.write_text(
+                (lab / "vm" / "guest" / "docker-admin" / "routes-notes.Caddyfile").read_text()
+            )
+            render_lab(lab)
+            vm_env = (lab / "vm" / "machines" / "hub" / ".generated" / "vm.env").read_text()
+            self.assertIn("STRATUM_PROFILES=\n", vm_env)
+            self.assertNotIn("KOMODO_STACK_SERVERS", vm_env)
+            self.assertFalse((lab / "vm" / "guest" / "komodo" / "actions.json").exists())
+            guest_routes = (
+                lab / "build" / "guest" / "docker-admin" / "routes.Caddyfile"
+            ).read_text()
+            self.assertIn("reverse_proxy notes:8080", guest_routes)
+        finally:
+            raw.cleanup()
+
+
+class MultiVmLabTests(unittest.TestCase):
+    def test_inventory_pins_two_vms_and_app_stack_server(self):
+        text = (MULTI / "vm" / "inventory.toml").read_text()
+        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn(f'box_version = "{VERSION}"', text)
+        self.assertIn('core_vm = "hub"', text)
+        self.assertIn('name_prefix = "multi"', text)
+        self.assertIn('name = "hub"', text)
+        self.assertIn('name = "app"', text)
+        req = (MULTI / "requirements.txt").read_text().strip()
+        self.assertEqual(req, f"vmboot=={VERSION}")
+
+    def test_app_overlay_serves_notes(self):
+        text = (
+            MULTI / "vm" / "machines" / "app" / "overlay" / "docker-admin" / "routes.Caddyfile"
+        ).read_text()
+        self.assertIn("reverse_proxy notes:8080", text)
+        compose = (MULTI / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
+        self.assertIn("/work/multi/stacks/notes/app", compose)
+        self.assertIn("multi-plane_default", compose)
+
+    def test_render_deploys_stack_onto_app(self):
+        raw, lab = copy_lab(MULTI)
+        try:
+            render_lab(lab)
+            hub = (lab / "vm" / "machines" / "hub" / ".generated" / "vm.env").read_text()
+            app = (lab / "vm" / "machines" / "app" / ".generated" / "vm.env").read_text()
+            self.assertIn("TS_HOSTNAME=multi-hub", hub)
+            self.assertIn("TS_HOSTNAME=multi-app", app)
+            self.assertIn("STRATUM_PROFILES=hub,managed", hub)
+            self.assertIn("STRATUM_PROFILES=managed", app)
+            self.assertIn("KOMODO_STACK_SERVERS=multi-app", hub)
+            self.assertNotIn("KOMODO_STACK_SERVERS=multi-hub", hub)
+            generated = json.loads((lab / "vm" / "guest" / "komodo" / "actions.json").read_text())
+            names = {row["name"] for row in generated["actions"]}
+            self.assertIn("notes-status", names)
+            self.assertTrue(
+                (lab / "vm" / "machines" / "app" / "overlay" / "docker-admin" / "routes.Caddyfile").is_file()
+            )
+        finally:
+            raw.cleanup()
+
+
+class HomeOpsLabTests(unittest.TestCase):
+    def test_inventory_and_dashboard_files(self):
+        text = (HOME / "vm" / "inventory.toml").read_text()
+        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn('name_prefix = "homeops"', text)
+        self.assertEqual((HOME / "requirements.txt").read_text().strip(), f"vmboot=={VERSION}")
+        routes = (HOME / "vm" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
+        self.assertIn("handle_path /home*", routes)
+        payload = json.loads((HOME / "vm" / "komodo" / "actions.json").read_text())
+        names = {row["name"] for row in payload["actions"]}
+        self.assertEqual(names, {"home-status", "home-restart-sensors", "home-redeploy"})
+        self.assertNotIn("home-recovery-drill", names)
+
+    def test_render_with_pinned_vmboot(self):
+        raw, lab = copy_lab(HOME)
+        try:
+            render_lab(lab)
+            vm_env = (lab / "vm" / "machines" / "hub" / ".generated" / "vm.env").read_text()
+            self.assertIn("TS_HOSTNAME=homeops-hub", vm_env)
+            self.assertIn("KOMODO_STACK_SERVERS=homeops-hub", vm_env)
+        finally:
+            raw.cleanup()
+
+
+class ColdChainLabTests(unittest.TestCase):
+    def test_inventory_and_tower_files(self):
+        text = (COLD / "vm" / "inventory.toml").read_text()
+        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn('name_prefix = "coldchain"', text)
+        self.assertEqual((COLD / "requirements.txt").read_text().strip(), f"vmboot=={VERSION}")
+        routes = (COLD / "vm" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
+        self.assertIn("handle_path /tower*", routes)
+        payload = json.loads((COLD / "vm" / "komodo" / "actions.json").read_text())
+        names = {row["name"] for row in payload["actions"]}
+        self.assertEqual(names, {"tower-status", "tower-redeploy"})
+        self.assertFalse((COLD / "vm" / "machines" / "hub" / "overlay").exists())
+
+    def test_render_with_pinned_vmboot(self):
+        raw, lab = copy_lab(COLD)
+        try:
+            render_lab(lab)
+            vm_env = (lab / "vm" / "machines" / "hub" / ".generated" / "vm.env").read_text()
+            self.assertIn("TS_HOSTNAME=coldchain-hub", vm_env)
+            self.assertIn("KOMODO_STACK_SERVERS=coldchain-hub", vm_env)
+        finally:
+            raw.cleanup()
+
+    def test_tower_health_and_state(self):
+        app = COLD / "vm" / "guest" / "stacks" / "tower" / "app"
+        with tempfile.TemporaryDirectory() as raw:
+            env = os.environ.copy()
+            env["TOWER_DATA"] = raw
+            env["TOWER_HOST"] = "127.0.0.1"
+            env["TOWER_PORT"] = "18081"
+            proc = subprocess.Popen(
+                [sys.executable, "server.py"],
+                cwd=app,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                deadline = time.time() + 10
+                last = None
+                while time.time() < deadline:
+                    try:
+                        status, payload = request_json("http://127.0.0.1:18081/api/state")
+                        self.assertEqual(status, 200)
+                        self.assertEqual(len(payload["shipments"]), 3)
+                        return
+                    except (urllib.error.URLError, TimeoutError) as exc:
+                        last = exc
+                        time.sleep(0.2)
+                raise AssertionError(f"tower did not become healthy: {last}")
+            finally:
+                proc.kill()
+                proc.wait(timeout=5)
 
 
 if __name__ == "__main__":

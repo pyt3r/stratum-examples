@@ -5,11 +5,11 @@
 [lab]
 title = "Personal Server"
 tailnet = "replace-with-tailnet"
-vmboot_image = "pyt3r/vmboot:0.0.20261228145955"
+vmboot_image = "pyt3r/vmboot:0.0.20261228160637"
 vmboot_source = "ghcr"
 image_source = "ghcr"
 box = "stratum/agent"
-box_version = "0.0.20261228145955"
+box_version = "0.0.20261228160637"
 public_boxes = "https://pyt3r.github.io/stratum-vmboot/boxes"
 ghcr_domain = "ghcr.io"
 ghcr_user = "replace-with-github-user"
