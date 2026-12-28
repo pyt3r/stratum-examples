@@ -1,5 +1,0 @@
-# One compose file per line, relative to the guest work directory.
-# vmboot copies each file to /etc/komodo/stacks/<name>/compose.yaml.
-# A one-VM lab leaves KOMODO_STACK_SERVERS empty, so the tower-deploy
-# action creates and deploys this stack on the hub.
-stacks/tower/compose.yaml

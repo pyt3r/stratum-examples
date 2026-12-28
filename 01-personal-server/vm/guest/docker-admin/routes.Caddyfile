@@ -4,8 +4,8 @@
 			flush_interval -1
 		}
 	}
-	handle_path /tower* {
-		reverse_proxy tower:8080
+	handle_path /notes* {
+		reverse_proxy notes:8080
 	}
 	handle {
 		reverse_proxy 127.0.0.1:9120

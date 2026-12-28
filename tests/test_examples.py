@@ -15,11 +15,12 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-COLD = ROOT / "01-cold-chain"
+LAB = ROOT / "01-personal-server"
 IMAGE = (
     "python:3.12.16-slim@"
     "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76"
 )
+VERSION = "0.0.20261228145955"
 
 
 def run(command, cwd=None, check=True, env=None):
@@ -46,54 +47,51 @@ def docker_available():
     return result.returncode == 0
 
 
-class ColdChainLabTests(unittest.TestCase):
-    def test_inventory_pins_and_names(self):
-        text = (COLD / "vm" / "inventory.toml").read_text()
-        self.assertIn('vmboot_image = "pyt3r/vmboot:0.0.20261223163806"', text)
-        self.assertIn('box = "stratum/agent"', text)
-        self.assertIn('box_version = "0.0.20261223163806"', text)
-        self.assertIn('core_vm = "hub"', text)
-        self.assertIn('name_prefix = "coldchain"', text)
-        self.assertIn('tailnet = "replace-with-tailnet"', text)
-        req = (COLD / "requirements.txt").read_text().strip()
-        self.assertEqual(req, "vmboot==0.0.20261223163806")
+def request_json(url, method="GET", payload=None):
+    data = None if payload is None else json.dumps(payload).encode()
+    headers = {"Content-Type": "application/json"} if payload is not None else {}
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=2) as response:
+        body = response.read()
+        return response.status, json.loads(body.decode() or "{}")
 
-    def test_caddy_routes_tower_and_keeps_komodo(self):
-        text = (COLD / "vm" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
-        self.assertIn("handle_path /tower*", text)
-        self.assertIn("reverse_proxy tower:8080", text)
+
+class PersonalServerLabTests(unittest.TestCase):
+    def test_inventory_pins_and_names(self):
+        text = (LAB / "vm" / "inventory.toml").read_text()
+        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn('box = "stratum/agent"', text)
+        self.assertIn(f'box_version = "{VERSION}"', text)
+        self.assertIn('core_vm = "hub"', text)
+        self.assertIn('name_prefix = "personal"', text)
+        self.assertIn('tailnet = "replace-with-tailnet"', text)
+        req = (LAB / "requirements.txt").read_text().strip()
+        self.assertEqual(req, f"vmboot=={VERSION}")
+
+    def test_caddy_routes_notes_and_keeps_komodo(self):
+        text = (LAB / "vm" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
+        self.assertIn("handle_path /notes*", text)
+        self.assertIn("reverse_proxy notes:8080", text)
         self.assertIn("reverse_proxy 127.0.0.1:9120", text)
         self.assertIn("reverse_proxy 127.0.0.1:8080", text)
 
     def test_compose_has_healthcheck_volume_and_pinned_image(self):
-        text = (COLD / "vm" / "guest" / "stacks" / "tower" / "compose.yaml").read_text()
+        text = (LAB / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
         self.assertIn(IMAGE, text)
         self.assertIn("healthcheck:", text)
-        self.assertIn("tower-data:/data", text)
-        self.assertIn("container_name: tower", text)
+        self.assertIn("notes-data:/data", text)
+        self.assertIn("container_name: notes", text)
         self.assertNotIn("ports:", text)
+        self.assertNotIn("docker.sock", text)
 
-    def test_overlay_actions_and_procedures(self):
-        payload = json.loads(
-            (
-                COLD / "vm" / "machines" / "hub" / "overlay" / "komodo" / "actions.json"
-            ).read_text()
-        )
+    def test_lab_actions_and_procedures(self):
+        payload = json.loads((LAB / "vm" / "komodo" / "actions.json").read_text())
         names = {row["name"] for row in payload["actions"]}
         procedures = {row["name"] for row in payload["procedures"]}
-        for name in (
-            "tower-deploy",
-            "tower-status",
-            "tower-crash",
-            "tower-recovery-drill",
-            "vmboot-pull-images-hub",
-        ):
+        for name in ("notes-status", "notes-redeploy"):
             self.assertIn(name, names)
-        self.assertIn("tower-deploy-and-check", procedures)
-        self.assertIn("tower-recovery-drill", procedures)
-        scripts = payload["scripts"]
-        for row in payload["actions"]:
-            self.assertIn(row["script"], scripts)
+            self.assertIn(name, procedures)
+            self.assertFalse(name.startswith("vmboot-"))
         referenced = set()
         for procedure in payload["procedures"]:
             for stage in procedure["stages"]:
@@ -104,6 +102,7 @@ class ColdChainLabTests(unittest.TestCase):
                     if execution["execution"]["type"] == "RunProcedure":
                         self.assertIn(params["procedure"], procedures)
         self.assertTrue(referenced <= names)
+        self.assertFalse((LAB / "vm" / "machines" / "hub" / "overlay").exists())
 
     def test_render_with_pinned_vmboot(self):
         vmboot = shutil.which("vmboot")
@@ -111,7 +110,7 @@ class ColdChainLabTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as raw:
             lab = Path(raw) / "lab"
             shutil.copytree(
-                COLD,
+                LAB,
                 lab,
                 ignore=shutil.ignore_patterns("build", ".generated", ".vagrant", "secrets"),
             )
@@ -119,36 +118,36 @@ class ColdChainLabTests(unittest.TestCase):
             env["PATH"] = str(Path(vmboot).parent) + os.pathsep + env.get("PATH", "")
             run([vmboot, "host", "render"], cwd=lab, env=env)
             guest_routes = (lab / "build" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
-            self.assertIn("handle_path /tower*", guest_routes)
+            self.assertIn("handle_path /notes*", guest_routes)
             vm_env = (lab / "vm" / "machines" / "hub" / ".generated" / "vm.env").read_text()
-            self.assertIn("TS_HOSTNAME=coldchain-hub", vm_env)
-            self.assertIn("TS_TAG=coldchain-hub", vm_env)
-            self.assertIn("KOMODO_STACK_SERVERS=", vm_env)
+            self.assertIn("TS_HOSTNAME=personal-hub", vm_env)
+            self.assertIn("TS_TAG=personal-hub", vm_env)
+            self.assertIn("KOMODO_STACK_SERVERS=personal-hub", vm_env)
             self.assertIn("STRATUM_PROFILES=hub,managed", vm_env)
             generated = json.loads((lab / "vm" / "guest" / "komodo" / "actions.json").read_text())
             generated_names = {row["name"] for row in generated["actions"]}
             self.assertIn("vmboot-pull-images-hub", generated_names)
-            self.assertNotIn("tower-deploy", generated_names)
-            overlay = json.loads(
-                (lab / "vm" / "machines" / "hub" / "overlay" / "komodo" / "actions.json").read_text()
-            )
-            overlay_names = {row["name"] for row in overlay["actions"]}
-            self.assertIn("tower-deploy", overlay_names)
+            self.assertIn("notes-status", generated_names)
+            self.assertIn("notes-redeploy", generated_names)
+            assembled = json.loads((lab / "build" / "guest" / "komodo" / "actions.json").read_text())
+            assembled_names = {row["name"] for row in assembled["actions"]}
+            self.assertIn("notes-status", assembled_names)
+            self.assertIn("notes-redeploy", assembled_names)
+            self.assertIn("run", generated["scripts"])
             profile = json.loads((lab / "vm" / "machines" / "hub" / "profile.json").read_text())
             self.assertEqual(profile["box"], "stratum/agent")
-            self.assertEqual(profile["box_version"], "0.0.20261223163806")
-            self.assertTrue(profile["overlay_dir"].endswith("vm/machines/hub/overlay"))
+            self.assertEqual(profile["box_version"], VERSION)
 
-    def test_app_health_crash_and_sqlite(self):
-        app = COLD / "vm" / "guest" / "stacks" / "tower" / "app"
+    def test_notes_crud_and_sqlite(self):
+        app = LAB / "vm" / "guest" / "stacks" / "notes" / "app"
         with tempfile.TemporaryDirectory() as raw:
             data = Path(raw)
             env = os.environ.copy()
-            env["TOWER_DATA"] = str(data)
-            env["TOWER_HOST"] = "127.0.0.1"
-            env["TOWER_PORT"] = "18080"
+            env["NOTES_DATA"] = str(data)
+            env["NOTES_HOST"] = "127.0.0.1"
+            env["NOTES_PORT"] = "18080"
             proc = subprocess.Popen(
-                [sys.executable, "server.py"],
+                [sys.executable, "notes.py"],
                 cwd=app,
                 env=env,
                 stdout=subprocess.DEVNULL,
@@ -156,18 +155,39 @@ class ColdChainLabTests(unittest.TestCase):
             )
             try:
                 self._wait_health("http://127.0.0.1:18080/health")
-                urllib.request.urlopen("http://127.0.0.1:18080/api/state", timeout=2).read()
-                self.assertTrue((data / "tower.db").is_file())
-                req = urllib.request.Request("http://127.0.0.1:18080/crash", method="POST")
-                urllib.request.urlopen(req, timeout=2).read()
-                proc.wait(timeout=5)
-                self.assertEqual(proc.returncode, 1)
+                status, created = request_json(
+                    "http://127.0.0.1:18080/api/notes",
+                    method="POST",
+                    payload={"title": "Groceries", "body": "Milk"},
+                )
+                self.assertEqual(status, 201)
+                note_id = created["id"]
+                status, listed = request_json("http://127.0.0.1:18080/api/notes")
+                self.assertEqual(status, 200)
+                self.assertEqual(listed["notes"][0]["title"], "Groceries")
+                status, edited = request_json(
+                    f"http://127.0.0.1:18080/api/notes/{note_id}",
+                    method="PUT",
+                    payload={"title": "Groceries", "body": "Milk and eggs"},
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(edited["body"], "Milk and eggs")
+                self.assertTrue((data / "notes.db").is_file())
+                status, deleted = request_json(
+                    f"http://127.0.0.1:18080/api/notes/{note_id}",
+                    method="DELETE",
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(deleted["deleted"], note_id)
+                status, listed = request_json("http://127.0.0.1:18080/api/notes")
+                self.assertEqual(listed["notes"], [])
             finally:
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait(timeout=5)
+
             proc = subprocess.Popen(
-                [sys.executable, "server.py"],
+                [sys.executable, "notes.py"],
                 cwd=app,
                 env=env,
                 stdout=subprocess.DEVNULL,
@@ -175,18 +195,18 @@ class ColdChainLabTests(unittest.TestCase):
             )
             try:
                 self._wait_health("http://127.0.0.1:18080/health")
-                self.assertTrue((data / "tower.db").is_file())
+                self.assertTrue((data / "notes.db").is_file())
             finally:
                 proc.kill()
                 proc.wait(timeout=5)
 
-    def test_compose_crash_recovery(self):
+    def test_compose_persistence(self):
         if not docker_available():
             self.skipTest("Docker is not available")
-        compose = COLD / "vm" / "guest" / "stacks" / "tower" / "compose.yaml"
-        app = COLD / "vm" / "guest" / "stacks" / "tower" / "app"
-        project = "tower-validate"
-        network = "coldchain-plane_default"
+        compose = LAB / "vm" / "guest" / "stacks" / "notes" / "compose.yaml"
+        app = LAB / "vm" / "guest" / "stacks" / "notes" / "app"
+        project = "notes-validate"
+        network = "personal-plane_default"
         run(["docker", "network", "create", network], check=False)
         with tempfile.TemporaryDirectory() as raw:
             override = Path(raw) / "override.yaml"
@@ -194,10 +214,10 @@ class ColdChainLabTests(unittest.TestCase):
                 "\n".join(
                     [
                         "services:",
-                        "  tower:",
+                        "  notes:",
                         "    volumes:",
                         f"      - {app}:/app:ro",
-                        "      - tower-data:/data",
+                        "      - notes-data:/data",
                         "",
                     ]
                 )
@@ -215,7 +235,7 @@ class ColdChainLabTests(unittest.TestCase):
                     "config",
                 ]
             )
-            self.assertIn("tower", config.stdout)
+            self.assertIn("notes", config.stdout)
             try:
                 run(
                     [
@@ -231,37 +251,44 @@ class ColdChainLabTests(unittest.TestCase):
                         "-d",
                     ]
                 )
-                self._wait_container_healthy("tower")
-                before = run(
-                    ["docker", "inspect", "-f", "{{.State.StartedAt}}", "tower"]
-                ).stdout.strip()
+                self._wait_container_healthy("notes")
                 run(
                     [
                         "docker",
                         "exec",
-                        "tower",
+                        "notes",
                         "python",
                         "-c",
-                        "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/crash', data=b'')",
-                    ],
-                    check=False,
-                )
-                time.sleep(2)
-                self._wait_container_healthy("tower")
-                after = run(
-                    ["docker", "inspect", "-f", "{{.State.StartedAt}}", "tower"]
-                ).stdout.strip()
-                self.assertNotEqual(before, after)
-                run(
-                    [
-                        "docker",
-                        "exec",
-                        "tower",
-                        "python",
-                        "-c",
-                        "import os; assert os.path.isfile('/data/tower.db')",
+                        "import json,urllib.request; req=urllib.request.Request('http://127.0.0.1:8080/api/notes', data=json.dumps({'title':'Keep','body':'Volume'}).encode(), headers={'Content-Type':'application/json'}, method='POST'); urllib.request.urlopen(req, timeout=3)",
                     ]
                 )
+                run(
+                    [
+                        "docker",
+                        "compose",
+                        "-p",
+                        project,
+                        "-f",
+                        str(compose),
+                        "-f",
+                        str(override),
+                        "up",
+                        "-d",
+                        "--force-recreate",
+                    ]
+                )
+                self._wait_container_healthy("notes")
+                listed = run(
+                    [
+                        "docker",
+                        "exec",
+                        "notes",
+                        "python",
+                        "-c",
+                        "import json,urllib.request; print(json.load(urllib.request.urlopen('http://127.0.0.1:8080/api/notes', timeout=3))['notes'][0]['title'])",
+                    ]
+                )
+                self.assertEqual(listed.stdout.strip(), "Keep")
             finally:
                 run(
                     [

@@ -1,20 +1,20 @@
-# Control tower. Caddy reaches the service name on the plane network.
-name: tower
+# Notes app. Caddy reaches notes on the plane network.
+name: notes
 
 services:
-  tower:
+  notes:
     image: python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
-    container_name: tower
+    container_name: notes
     restart: unless-stopped
     working_dir: /app
-    command: ["python", "server.py"]
+    command: ["python", "notes.py"]
     environment:
-      TOWER_DATA: /data
-      TOWER_HOST: "0.0.0.0"
-      TOWER_PORT: "8080"
+      NOTES_DATA: /data
+      NOTES_HOST: "0.0.0.0"
+      NOTES_PORT: "8080"
     volumes:
-      - /work/coldchain/stacks/tower/app:/app:ro
-      - tower-data:/data
+      - /work/personal/stacks/notes/app:/app:ro
+      - notes-data:/data
     networks:
       - plane
     healthcheck:
@@ -32,8 +32,8 @@ services:
 
 networks:
   plane:
-    name: coldchain-plane_default
+    name: personal-plane_default
     external: true
 
 volumes:
-  tower-data:
+  notes-data:

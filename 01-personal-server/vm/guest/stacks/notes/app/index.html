@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes</title>
+  <style>
+    :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
+    body { margin: 0; background: #10161d; color: #e8eef5; }
+    header, main { max-width: 720px; margin: 0 auto; padding: 1.25rem; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
+    p.lead { margin: 0; color: #9fb0c3; }
+    form, .card { background: #18222d; border: 1px solid #243140; padding: 0.9rem 1rem; margin: 0.75rem 0; }
+    label { display: block; color: #9fb0c3; font-size: 0.85rem; margin: 0.4rem 0 0.2rem; }
+    input, textarea { width: 100%; box-sizing: border-box; padding: 0.45rem 0.5rem; }
+    textarea { min-height: 5rem; }
+    button { margin-top: 0.7rem; padding: 0.4rem 0.7rem; }
+    .row { display: flex; gap: 0.5rem; }
+    .meta { color: #9fb0c3; font-size: 0.85rem; }
+    .empty { color: #9fb0c3; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Notes</h1>
+    <p class="lead">A private notes server on one VM. Notes stay in SQLite on this guest.</p>
+  </header>
+  <main>
+    <form id="editor">
+      <input type="hidden" id="note-id" value="">
+      <label for="title">Title</label>
+      <input id="title" name="title" required>
+      <label for="body">Note</label>
+      <textarea id="body" name="body"></textarea>
+      <div class="row">
+        <button type="submit" id="save">Add note</button>
+        <button type="button" id="cancel" hidden>Cancel</button>
+      </div>
+    </form>
+    <div id="notes"></div>
+  </main>
+  <script>
+    const notesEl = document.getElementById("notes");
+    const editor = document.getElementById("editor");
+    const idEl = document.getElementById("note-id");
+    const titleEl = document.getElementById("title");
+    const bodyEl = document.getElementById("body");
+    const saveEl = document.getElementById("save");
+    const cancelEl = document.getElementById("cancel");
+
+    function resetEditor() {
+      idEl.value = "";
+      titleEl.value = "";
+      bodyEl.value = "";
+      saveEl.textContent = "Add note";
+      cancelEl.hidden = true;
+    }
+
+    function startEdit(note) {
+      idEl.value = String(note.id);
+      titleEl.value = note.title;
+      bodyEl.value = note.body;
+      saveEl.textContent = "Save note";
+      cancelEl.hidden = false;
+      titleEl.focus();
+    }
+
+    async function refresh() {
+      const payload = await fetch("api/notes").then((response) => response.json());
+      const notes = payload.notes || [];
+      if (!notes.length) {
+        notesEl.innerHTML = `<p class="empty">No notes yet.</p>`;
+        return;
+      }
+      notesEl.innerHTML = notes.map((note) => `
+        <article class="card">
+          <strong>${escapeHtml(note.title)}</strong>
+          <p>${escapeHtml(note.body).replaceAll("\n", "<br>")}</p>
+          <div class="meta">${escapeHtml(note.updated_at)}</div>
+          <div class="row">
+            <button type="button" data-edit="${note.id}">Edit</button>
+            <button type="button" data-delete="${note.id}">Delete</button>
+          </div>
+        </article>`).join("");
+      notesEl.querySelectorAll("[data-edit]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const note = notes.find((item) => String(item.id) === button.dataset.edit);
+          if (note) startEdit(note);
+        });
+      });
+      notesEl.querySelectorAll("[data-delete]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          await fetch("api/notes/" + button.dataset.delete, { method: "DELETE" });
+          if (idEl.value === button.dataset.delete) resetEditor();
+          refresh();
+        });
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    editor.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const payload = { title: titleEl.value, body: bodyEl.value };
+      const id = idEl.value;
+      const response = await fetch(id ? "api/notes/" + id : "api/notes", {
+        method: id ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) return;
+      resetEditor();
+      refresh();
+    });
+    cancelEl.addEventListener("click", resetEditor);
+    refresh();
+  </script>
+</body>
+</html>
