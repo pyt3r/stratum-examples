@@ -1,0 +1,62 @@
+{
+  "actions": [
+    {
+      "name": "notes-status",
+      "script": "run",
+      "arguments": {
+        "server": "personal-hub",
+        "command": "set -eu; docker exec notes python -c 'import json,urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/health\", timeout=3); notes=json.load(urllib.request.urlopen(\"http://127.0.0.1:8080/api/notes\", timeout=3))[\"notes\"]; print(\"notes healthy\"); print(len(notes), \"notes\")'"
+      }
+    },
+    {
+      "name": "notes-redeploy",
+      "script": "run",
+      "arguments": {
+        "server": "personal-hub",
+        "command": "vmboot guest sync-stacks --redeploy"
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "name": "notes-status",
+      "stages": [
+        {
+          "name": "status",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "notes-status"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "notes-redeploy",
+      "stages": [
+        {
+          "name": "redeploy",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "notes-redeploy"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
