@@ -1,0 +1,90 @@
+{
+  "actions": [
+    {
+      "name": "notes-status",
+      "script": "run",
+      "arguments": {
+        "server": "recover-hub",
+        "command": "set -eu; docker exec notes python -c 'import json,urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/health\", timeout=3); notes=json.load(urllib.request.urlopen(\"http://127.0.0.1:8080/api/notes\", timeout=3))[\"notes\"]; print(\"notes healthy\"); print(len(notes), \"notes\")'"
+      }
+    },
+    {
+      "name": "notes-crash",
+      "script": "run",
+      "arguments": {
+        "server": "recover-hub",
+        "command": "set -eu; docker exec notes python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/crash\", timeout=3)' || true; for i in $(seq 1 30); do status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' notes 2>/dev/null || true); echo notes ${status:-missing}; if [ \"$status\" = healthy ]; then exit 0; fi; sleep 2; done; exit 1"
+      }
+    },
+    {
+      "name": "notes-recovery-drill",
+      "script": "run",
+      "arguments": {
+        "server": "recover-hub",
+        "command": "set -eu; ts=$(docker ps --filter label=com.docker.compose.service=tailscale --format '{{.Names}}' | head -n 1); device_before=$(docker exec \"$ts\" tailscale --socket=/tmp/tailscaled.sock status --json | docker exec -i notes python -c 'import json,sys; print(json.load(sys.stdin)[\"Self\"][\"ID\"])'); notes_before=$(docker exec notes python -c 'import json,urllib.request; print(\",\".join(str(n[\"id\"]) for n in json.load(urllib.request.urlopen(\"http://127.0.0.1:8080/api/notes\", timeout=3))[\"notes\"]))'); echo device \"$device_before\"; echo notes \"$notes_before\"; docker exec notes python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/crash\", timeout=3)' || true; for i in $(seq 1 30); do status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' notes 2>/dev/null || true); echo notes ${status:-missing}; if [ \"$status\" = healthy ]; then break; fi; sleep 2; done; status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' notes); if [ \"$status\" != healthy ]; then exit 1; fi; device_after=$(docker exec \"$ts\" tailscale --socket=/tmp/tailscaled.sock status --json | docker exec -i notes python -c 'import json,sys; print(json.load(sys.stdin)[\"Self\"][\"ID\"])'); notes_after=$(docker exec notes python -c 'import json,urllib.request; print(\",\".join(str(n[\"id\"]) for n in json.load(urllib.request.urlopen(\"http://127.0.0.1:8080/api/notes\", timeout=3))[\"notes\"]))'); echo device \"$device_after\"; echo notes \"$notes_after\"; if [ \"$device_before\" != \"$device_after\" ]; then echo \"Tailscale device id changed\"; exit 1; fi; if [ \"$notes_before\" != \"$notes_after\" ]; then echo \"note ids changed\"; exit 1; fi; echo \"recovery drill passed\""
+      }
+    }
+  ],
+  "procedures": [
+    {
+      "name": "notes-status",
+      "stages": [
+        {
+          "name": "status",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "notes-status"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "notes-crash",
+      "stages": [
+        {
+          "name": "crash",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "notes-crash"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "notes-recovery-drill",
+      "stages": [
+        {
+          "name": "drill",
+          "enabled": true,
+          "executions": [
+            {
+              "enabled": true,
+              "execution": {
+                "type": "RunAction",
+                "params": {
+                  "action": "notes-recovery-drill"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

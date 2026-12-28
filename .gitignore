@@ -27,3 +27,8 @@ secrets/
 .ruff_cache/
 .idea/
 .DS_Store
+.coverage
+.coverage.*
+htmlcov/
+coverage.json
+coverage-report.json

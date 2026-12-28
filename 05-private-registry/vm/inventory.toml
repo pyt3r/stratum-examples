@@ -1,0 +1,63 @@
+# Lab inventory. vmboot host render writes vm/machines/<name>/profile.json from this file.
+# Tailscale hostnames are registry-registry and registry-app.
+# Tags are tag:registry-registry and tag:registry-app.
+# Set tailnet to your Tailscale tailnet name. On Linux, set hosts.local.platform to "linux".
+# This lab publishes the notes wheel and image. vmboot stays on the public GHCR image.
+
+[lab]
+title = "Private Registry"
+tailnet = "replace-with-tailnet"
+vmboot_image = "pyt3r/vmboot:0.0.20261228160637"
+vmboot_source = "ghcr"
+image_source = "registry"
+box = "stratum/agent"
+box_version = "0.0.20261228160637"
+public_boxes = "https://pyt3r.github.io/stratum-vmboot/boxes"
+image_namespace = "registry"
+ghcr_domain = "ghcr.io"
+ghcr_user = "replace-with-github-user"
+registry_vm = "registry"
+name_prefix = "registry"
+
+[guest]
+slug = "registry"
+work_dir = "/work/registry"
+compose_project = "registry-plane"
+
+[hosts.local]
+platform = "darwin"
+
+[[vms]]
+name = "registry"
+role = "registry"
+host = "local"
+order = 10
+sync = "copy"
+cpus = 1
+memory = 1024
+urls = [
+  "https://registry-registry.replace-with-tailnet.ts.net/",
+  "https://registry-registry.replace-with-tailnet.ts.net/pypi/",
+  "https://registry-registry.replace-with-tailnet.ts.net/images/",
+]
+
+[[vms]]
+name = "app"
+role = "app"
+host = "local"
+order = 20
+sync = "copy"
+cpus = 2
+memory = 2048
+urls = [
+  "https://registry-app.replace-with-tailnet.ts.net/",
+]
+
+[[python]]
+name = "notes"
+path = "packages/notes"
+
+[[images]]
+name = "notes"
+context = "web/notes"
+package = "notes"
