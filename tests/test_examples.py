@@ -44,6 +44,16 @@ def run(command, cwd=None, check=True, env=None):
     return result
 
 
+def stop_process(proc):
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
+
+
 def docker_available():
     result = subprocess.run(
         ["docker", "info"],
@@ -153,8 +163,8 @@ class PersonalServerLabTests(unittest.TestCase):
             env["NOTES_HOST"] = "127.0.0.1"
             env["NOTES_PORT"] = "18080"
             proc = subprocess.Popen(
-                [sys.executable, "notes.py"],
-                cwd=app,
+                [sys.executable, str(app / "notes.py")],
+                cwd=ROOT,
                 env=env,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -188,13 +198,11 @@ class PersonalServerLabTests(unittest.TestCase):
                 status, listed = request_json("http://127.0.0.1:18080/api/notes")
                 self.assertEqual(listed["notes"], [])
             finally:
-                if proc.poll() is None:
-                    proc.kill()
-                    proc.wait(timeout=5)
+                stop_process(proc)
 
             proc = subprocess.Popen(
-                [sys.executable, "notes.py"],
-                cwd=app,
+                [sys.executable, str(app / "notes.py")],
+                cwd=ROOT,
                 env=env,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -203,8 +211,7 @@ class PersonalServerLabTests(unittest.TestCase):
                 self._wait_health("http://127.0.0.1:18080/health")
                 self.assertTrue((data / "notes.db").is_file())
             finally:
-                proc.kill()
-                proc.wait(timeout=5)
+                stop_process(proc)
 
     def test_compose_persistence(self):
         if not docker_available():
@@ -487,8 +494,8 @@ class RecoveryLabTests(unittest.TestCase):
             env["NOTES_HOST"] = "127.0.0.1"
             env["NOTES_PORT"] = "18082"
             proc = subprocess.Popen(
-                [sys.executable, "notes.py"],
-                cwd=app,
+                [sys.executable, str(app / "notes.py")],
+                cwd=ROOT,
                 env=env,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -509,13 +516,11 @@ class RecoveryLabTests(unittest.TestCase):
                 proc.wait(timeout=5)
                 self.assertIsNotNone(proc.returncode)
             finally:
-                if proc.poll() is None:
-                    proc.kill()
-                    proc.wait(timeout=5)
+                stop_process(proc)
 
             proc = subprocess.Popen(
-                [sys.executable, "notes.py"],
-                cwd=app,
+                [sys.executable, str(app / "notes.py")],
+                cwd=ROOT,
                 env=env,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -528,8 +533,7 @@ class RecoveryLabTests(unittest.TestCase):
                 self.assertEqual(listed["notes"][0]["title"], "Keep")
                 self.assertTrue((data / "notes.db").is_file())
             finally:
-                proc.kill()
-                proc.wait(timeout=5)
+                stop_process(proc)
 
     def test_compose_crash_keeps_volume(self):
         if not docker_available():
@@ -805,8 +809,8 @@ class ColdChainLabTests(unittest.TestCase):
             env["TOWER_HOST"] = "127.0.0.1"
             env["TOWER_PORT"] = "18081"
             proc = subprocess.Popen(
-                [sys.executable, "server.py"],
-                cwd=app,
+                [sys.executable, str(app / "server.py")],
+                cwd=ROOT,
                 env=env,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -825,8 +829,7 @@ class ColdChainLabTests(unittest.TestCase):
                         time.sleep(0.2)
                 raise AssertionError(f"tower did not become healthy: {last}")
             finally:
-                proc.kill()
-                proc.wait(timeout=5)
+                stop_process(proc)
 
 
 if __name__ == "__main__":
