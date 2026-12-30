@@ -48,7 +48,7 @@ Prepare the host with a current CLI. On macOS, install it with Homebrew. ``pipx 
     stratvm setup
     stratvm doctor
 
-The CLI, guest image, and box are pinned to ``0.0.20261230134450``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
+The CLI and box are pinned to ``0.0.20261230150349``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
 
 1. Define the lab
 -----------------

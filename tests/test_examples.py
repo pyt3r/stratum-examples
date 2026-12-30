@@ -27,7 +27,7 @@ IMAGE = (
     "python:3.12.16-slim@"
     "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76"
 )
-VERSION = "0.0.20261230134450"
+VERSION = "0.0.20261230150349"
 
 
 def run(command, cwd=None, check=True, env=None):
@@ -76,7 +76,6 @@ def request_json(url, method="GET", payload=None):
 class PersonalServerLabTests(unittest.TestCase):
     def test_inventory_pins_and_names(self):
         text = (LAB / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn('default = "stratvm/agent"', text)
         self.assertIn(f'version = "{VERSION}"', text)
         self.assertIn('core_vm = "hub"', text)
@@ -413,7 +412,6 @@ class PersonalServerOptionalKomodoTests(unittest.TestCase):
 class MultiVmLabTests(unittest.TestCase):
     def test_inventory_pins_two_vms_and_app_stack_server(self):
         text = (MULTI / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn(f'version = "{VERSION}"', text)
         self.assertIn('core_vm = "hub"', text)
         self.assertIn('name_prefix = "multi"', text)
@@ -456,7 +454,6 @@ class MultiVmLabTests(unittest.TestCase):
 class RecoveryLabTests(unittest.TestCase):
     def test_inventory_pins_and_crash_files(self):
         text = (RECOVER / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn(f'version = "{VERSION}"', text)
         self.assertIn('core_vm = "hub"', text)
         self.assertIn('name_prefix = "recover"', text)
@@ -662,7 +659,6 @@ class RecoveryLabTests(unittest.TestCase):
 class DevelopmentLabTests(unittest.TestCase):
     def test_inventory_mounts_and_has_no_overlay(self):
         text = (DEV / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn('core_vm = "dev"', text)
         self.assertIn('name_prefix = "devlab"', text)
         self.assertIn('sync = "mount"', text)
@@ -692,8 +688,6 @@ class DevelopmentLabTests(unittest.TestCase):
 class PrivateRegistryLabTests(unittest.TestCase):
     def test_inventory_registry_fields_and_artifacts(self):
         text = (REGISTRY / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
-        self.assertIn('stratvm_source = "public"', text)
         self.assertIn('source = "registry"', text)
         self.assertIn('registry_vm = "registry"', text)
         self.assertIn('namespace = "registry"', text)
@@ -758,7 +752,6 @@ class PrivateRegistryLabTests(unittest.TestCase):
 class HomeOpsLabTests(unittest.TestCase):
     def test_inventory_and_dashboard_files(self):
         text = (HOME / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn('name_prefix = "homeops"', text)
         self.assertEqual((HOME / "requirements.txt").read_text().strip(), f"stratvm=={VERSION}")
         routes = (HOME / "vm" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
@@ -782,7 +775,6 @@ class HomeOpsLabTests(unittest.TestCase):
 class ColdChainLabTests(unittest.TestCase):
     def test_inventory_and_tower_files(self):
         text = (COLD / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn('name_prefix = "coldchain"', text)
         self.assertEqual((COLD / "requirements.txt").read_text().strip(), f"stratvm=={VERSION}")
         routes = (COLD / "vm" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
@@ -836,11 +828,13 @@ class ColdChainLabTests(unittest.TestCase):
 class InventorySchemaTests(unittest.TestCase):
     LABS = (LAB, MULTI, RECOVER, DEV, REGISTRY, HOME, COLD)
 
-    def test_inventories_use_schema_v2_defaults(self):
+    def test_inventories_use_schema_defaults(self):
         for lab in self.LABS:
             with self.subTest(lab=lab.name):
                 data = tomllib.loads((lab / "vm" / "inventory.toml").read_text())
-                self.assertEqual(data["schema_version"], 2)
+                self.assertEqual(data["schema_version"], 0)
+                expected = {"source": "registry", "namespace": "registry"} if lab == REGISTRY else None
+                self.assertEqual(data.get("registry"), expected)
                 self.assertNotIn("guest", data)
                 self.assertNotIn("hosts", data)
                 self.assertLessEqual(set(data["lab"]), {"title", "core_vm", "registry_vm"})
@@ -859,7 +853,7 @@ class InventorySchemaTests(unittest.TestCase):
                     warnings = [line for line in result.stdout.splitlines() if "Warning" in line]
                     self.assertEqual(len(warnings), 1, result.stdout)
                     self.assertIn("replace-with-tailnet", warnings[0])
-                    self.assertIn("schema version 2", result.stdout)
+                    self.assertIn("schema version 0", result.stdout)
                     render_lab(lab)
                     data = tomllib.loads((lab / "vm" / "inventory.toml").read_text())
                     tasks = (lab / ".vscode" / "tasks.json").read_text()

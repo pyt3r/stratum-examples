@@ -2,7 +2,7 @@ Private Registry
 ================
 
 
-A notes server whose image comes from a registry VM in this lab. The lab publishes its own wheel and image. stratvm stays on the public image, so this checkout does not need a sibling repo.
+A notes server whose image comes from a registry VM in this lab. The lab publishes its own wheel and image. The host copies its own stratvm into each guest, so this checkout does not need a sibling repo.
 
 This is a StratVM lab: the inventory describes the environment, and stratvm recreates it.
 
@@ -41,7 +41,7 @@ What you need
 - A Tailscale account
 - Host tools from ``stratvm setup``, then ``stratvm doctor``
 
-The CLI, guest image, and box are pinned to ``0.0.20261230134450``. Guests pull ``pyt3r/stratvm:0.0.20261230134450``. This lab does not publish stratvm.
+The CLI and box are pinned to ``0.0.20261230150349``. Guests run a copy of that CLI. This lab does not publish stratvm.
 
 1. Define the lab
 -----------------
@@ -64,7 +64,7 @@ The inventory is the lab. The other files are the package, the image, and the no
 
 Set ``tailnet`` under ``[tailscale]`` in ``vm/inventory.toml`` to your Tailscale tailnet name. It looks like ``tailxxxxxxx`` or ``example.ts.net`` without the ``.ts.net`` suffix. stratvm builds each hostname from ``name_prefix`` and the VM name, and derives the URLs from that hostname, ``tailnet``, and the Caddy routes.
 
-The same file works on macOS and Linux. Settings the file leaves out use the stratvm defaults. Under ``[registry]``, ``source = "registry"`` puts the notes image on the lab registry, and ``stratvm_source = "public"`` keeps the stratvm guest image on Docker Hub. Run ``stratvm validate`` to check your edit.
+The same file works on macOS and Linux. Settings the file leaves out use the stratvm defaults. Under ``[registry]``, ``source = "registry"`` puts the notes image on the lab registry. Run ``stratvm validate`` to check your edit.
 
 2. Connect
 ----------
