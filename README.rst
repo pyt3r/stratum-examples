@@ -60,7 +60,7 @@ The shared workflow is:
 | `07-cold-chain <07-cold-chain/README.rst>`_             | One VM with a refrigerated-shipment control tower.                                                 |
 +---------------------------------------------------------+----------------------------------------------------------------------------------------------------+
 
-Start with `01-personal-server/README.rst <01-personal-server/README.rst>`_. Prepare the host with ``vmboot setup`` and ``vmboot doctor``, then follow that lab through the inventory, Tailscale, creating the VM, the notes app, and stop/start persistence.
+Start with `01-personal-server/README.rst <01-personal-server/README.rst>`_. On macOS, install the CLI with ``brew install pyt3r/tap/vmboot``. Prepare the host with ``vmboot setup`` and ``vmboot doctor``, then follow that lab through the inventory, Tailscale, creating the VM, the notes app, and stop/start persistence.
 
 These examples pin vmboot, the guest image, and the ``stratum/agent`` box. Example ``05`` publishes its own notes wheel and image to the lab registry. The other labs do not publish images or cut releases. GitHub Actions renders each inventory and starts the app; it does not boot a VM.
 

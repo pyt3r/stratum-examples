@@ -40,11 +40,11 @@ What you need
 - A Tailscale account
 - Host tools from ``vmboot setup``, then ``vmboot doctor``
 
-Prepare the host with a current CLI. ``vmboot setup`` installs Vagrant and the hypervisor tools. ``vmboot doctor`` checks them. Setup does not write the guest Tailscale secret.
+Prepare the host with a current CLI. On macOS, install it with Homebrew. ``pipx install vmboot`` and ``uv tool install vmboot`` are the Python install paths. ``vmboot setup`` installs Vagrant and the hypervisor tools. ``vmboot doctor`` checks them. Setup does not write the guest Tailscale secret.
 
 .. code-block:: bash
 
-    pipx install vmboot
+    brew install pyt3r/tap/vmboot
     vmboot setup
     vmboot doctor
 
