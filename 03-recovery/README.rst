@@ -4,6 +4,8 @@ Recovery
 
 A notes server that is built to be broken. The notes process can crash, the VM can stop, and the VM can be deleted. The drill shows what survives each of those.
 
+This is a Stratum lab: the inventory describes the environment, and vmboot recreates it.
+
 This example boots **one** VM, ``recover-hub``. The app does not get its own tailnet device.
 
 .. code-block:: text
@@ -34,11 +36,9 @@ What you need
 -------------
 
 
-- `Vagrant <https://developer.hashicorp.com/vagrant/install>`_
 - Python 3.12 or newer
 - A Tailscale account
-- macOS: ``brew install qemu`` and ``vagrant plugin install vagrant-qemu --plugin-version 0.8.0``
-- Linux: ``sudo apt-get install -y qemu-system-x86 libvirt-daemon-system libvirt-clients``, membership in the ``libvirt`` group, and ``vagrant plugin install vagrant-libvirt --plugin-version 0.12.2``
+- Host tools from ``vmboot setup``, then ``vmboot doctor``
 
 The CLI, guest image, and box are pinned to ``0.0.20261228160637``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
 
@@ -106,15 +106,15 @@ From this directory, install the pinned CLI:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot host render
-    .venv/bin/vmboot host create hub
+    .venv/bin/vmboot render
+    .venv/bin/vmboot create hub
 
 
 Render merges the lab Komodo actions into the guest tree.
 
 The sidecar uses the OAuth client to mint a tagged auth key, registers ``recover-hub`` as a tailnet device, and stores that identity in a Docker volume. Later starts reuse the volume. vmboot writes the Komodo admin password into ``secrets/vms/hub/komodo.env``. Because this lab has no other stack server, create also registers the notes stack on ``recover-hub`` and deploys it.
 
-``vmboot host render`` writes ``vm/machines/hub/profile.json`` with absolute paths from this checkout. That file is generated and gitignored.
+``vmboot render`` writes ``vm/machines/hub/profile.json`` with absolute paths from this checkout. That file is generated and gitignored.
 
 4. Use the server
 -----------------
@@ -140,8 +140,8 @@ The drill is the lab.
 
    .. code-block:: bash
 
-       .venv/bin/vmboot host stop hub
-       .venv/bin/vmboot host start hub
+       .venv/bin/vmboot stop hub
+       .venv/bin/vmboot start hub
 
 
 The same disk, the same Tailscale identity, and the same note come back.
@@ -150,8 +150,8 @@ The same disk, the same Tailscale identity, and the same note come back.
 
    .. code-block:: bash
 
-       .venv/bin/vmboot host delete hub
-       .venv/bin/vmboot host create hub
+       .venv/bin/vmboot delete hub
+       .venv/bin/vmboot create hub
 
 
 The notes volume is gone with the VM. vmboot removes the old Tailscale device and reuses the hostname ``recover-hub``. Add a new note if you want to keep using the lab.
@@ -166,7 +166,7 @@ Delete the VM when you are finished:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot host delete hub
+    .venv/bin/vmboot delete hub
 
 
 How it works
