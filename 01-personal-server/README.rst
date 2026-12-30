@@ -137,10 +137,11 @@ Add a note on ``/notes/``. Sign in to Komodo as ``admin`` with ``KOMODO_INIT_ADM
 ----------
 
 
-Stop and start the VM:
+Show the lab, then stop and start the VM:
 
 .. code-block:: bash
 
+    .venv/bin/vmboot status
     .venv/bin/vmboot stop hub
     .venv/bin/vmboot start hub
 
