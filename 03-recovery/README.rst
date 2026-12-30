@@ -4,7 +4,7 @@ Recovery
 
 A notes server that is built to be broken. The notes process can crash, the VM can stop, and the VM can be deleted. The drill shows what survives each of those.
 
-This is a Stratum lab: the inventory describes the environment, and vmboot recreates it.
+This is a StratVM lab: the inventory describes the environment, and stratvm recreates it.
 
 This example boots **one** VM, ``recover-hub``. The app does not get its own tailnet device.
 
@@ -38,9 +38,9 @@ What you need
 
 - Python 3.12 or newer
 - A Tailscale account
-- Host tools from ``vmboot setup``, then ``vmboot doctor``
+- Host tools from ``stratvm setup``, then ``stratvm doctor``
 
-The CLI, guest image, and box are pinned to ``0.0.20261228160637``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
+The CLI, guest image, and box are pinned to ``0.0.20261230034856``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
 
 1. Define the lab
 -----------------
@@ -106,15 +106,15 @@ From this directory, install the pinned CLI:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot render
-    .venv/bin/vmboot create hub
+    .venv/bin/stratvm render
+    .venv/bin/stratvm create hub
 
 
 Render merges the lab Komodo actions into the guest tree.
 
-The sidecar uses the OAuth client to mint a tagged auth key, registers ``recover-hub`` as a tailnet device, and stores that identity in a Docker volume. Later starts reuse the volume. vmboot writes the Komodo admin password into ``secrets/vms/hub/komodo.env``. Because this lab has no other stack server, create also registers the notes stack on ``recover-hub`` and deploys it.
+The sidecar uses the OAuth client to mint a tagged auth key, registers ``recover-hub`` as a tailnet device, and stores that identity in a Docker volume. Later starts reuse the volume. stratvm writes the Komodo admin password into ``secrets/vms/hub/komodo.env``. Because this lab has no other stack server, create also registers the notes stack on ``recover-hub`` and deploys it.
 
-``vmboot render`` writes ``vm/machines/hub/profile.json`` with absolute paths from this checkout. That file is generated and gitignored.
+``stratvm render`` writes ``vm/machines/hub/profile.json`` with absolute paths from this checkout. That file is generated and gitignored.
 
 4. Use the server
 -----------------
@@ -140,8 +140,8 @@ The drill is the lab.
 
    .. code-block:: bash
 
-       .venv/bin/vmboot stop hub
-       .venv/bin/vmboot start hub
+       .venv/bin/stratvm stop hub
+       .venv/bin/stratvm start hub
 
 
 The same disk, the same Tailscale identity, and the same note come back.
@@ -150,11 +150,11 @@ The same disk, the same Tailscale identity, and the same note come back.
 
    .. code-block:: bash
 
-       .venv/bin/vmboot delete hub
-       .venv/bin/vmboot create hub
+       .venv/bin/stratvm delete hub
+       .venv/bin/stratvm create hub
 
 
-The notes volume is gone with the VM. vmboot removes the old Tailscale device and reuses the hostname ``recover-hub``. Add a new note if you want to keep using the lab.
+The notes volume is gone with the VM. stratvm removes the old Tailscale device and reuses the hostname ``recover-hub``. Add a new note if you want to keep using the lab.
 
 Komodo **notes-recovery-drill** records the Tailscale device id and the note ids, crashes notes, waits until the container is healthy, and checks that the note ids and the device id are unchanged.
 
@@ -166,7 +166,7 @@ Delete the VM when you are finished:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot delete hub
+    .venv/bin/stratvm delete hub
 
 
 How it works
@@ -186,7 +186,7 @@ Tailscale is the private door. Caddy splits one HTTPS name into notes, Komodo, a
 +-------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------+
 | The VM stops and starts             | Same disk, same identity, same SQLite volume.                                                                                             |
 +-------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------+
-| The VM is deleted and created again | A new Tailscale device. vmboot removes the old device first, so the hostname stays ``recover-hub``. The notes volume is gone with the VM. |
+| The VM is deleted and created again | A new Tailscale device. stratvm removes the old device first, so the hostname stays ``recover-hub``. The notes volume is gone with the VM. |
 +-------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------+
 
 
@@ -200,4 +200,4 @@ Limits
 ------
 
 
-This lab is one host and one VM. Komodo, Caddy, and the app share one Tailscale sidecar, so every path on ``recover-hub.<tailnet>.ts.net`` is the same device. vmboot will not place that VM in a cloud account.
+This lab is one host and one VM. Komodo, Caddy, and the app share one Tailscale sidecar, so every path on ``recover-hub.<tailnet>.ts.net`` is the same device. stratvm will not place that VM in a cloud account.

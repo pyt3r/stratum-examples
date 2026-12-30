@@ -4,7 +4,7 @@ Multi VM
 
 A notes server split across two VMs. ``hub`` is the Komodo core. ``app`` is a second guest that receives the notes stack. Create deploys that stack onto ``app``, not onto the core.
 
-This is a Stratum lab: the inventory describes the environment, and vmboot recreates it.
+This is a StratVM lab: the inventory describes the environment, and stratvm recreates it.
 
 This example boots **two** VMs: ``multi-hub`` and ``multi-app``. Each guest has its own Tailscale tag and OAuth client.
 
@@ -39,9 +39,9 @@ What you need
 
 - Python 3.12 or newer
 - A Tailscale account
-- Host tools from ``vmboot setup``, then ``vmboot doctor``
+- Host tools from ``stratvm setup``, then ``stratvm doctor``
 
-The CLI, guest image, and box are pinned to ``0.0.20261228160637``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
+The CLI, guest image, and box are pinned to ``0.0.20261230034856``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
 
 1. Define the lab
 -----------------
@@ -111,13 +111,13 @@ Create the core first, then the app guest:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot create hub
-    .venv/bin/vmboot create app
+    .venv/bin/stratvm create hub
+    .venv/bin/stratvm create app
 
 
-Each sidecar uses its OAuth client to mint a tagged auth key and registers that guest as a tailnet device. vmboot writes the Komodo admin password into ``secrets/vms/hub/komodo.env``. Because ``app`` can take stacks, create registers the notes stack on ``multi-app`` and deploys it there.
+Each sidecar uses its OAuth client to mint a tagged auth key and registers that guest as a tailnet device. stratvm writes the Komodo admin password into ``secrets/vms/hub/komodo.env``. Because ``app`` can take stacks, create registers the notes stack on ``multi-app`` and deploys it there.
 
-``vmboot render`` writes ``vm/machines/<name>/profile.json`` with absolute paths from this checkout. Those files are generated and gitignored.
+``stratvm render`` writes ``vm/machines/<name>/profile.json`` with absolute paths from this checkout. Those files are generated and gitignored.
 
 4. Use the server
 -----------------
@@ -139,8 +139,8 @@ Stop and start the app VM:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot stop app
-    .venv/bin/vmboot start app
+    .venv/bin/stratvm stop app
+    .venv/bin/stratvm start app
 
 
 A stop and start keeps the same disk and the same Tailscale identity. The note you added is still there.
@@ -149,8 +149,8 @@ Delete the VMs when you are finished:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot delete app
-    .venv/bin/vmboot delete hub
+    .venv/bin/stratvm delete app
+    .venv/bin/stratvm delete hub
 
 
 How it works
@@ -166,7 +166,7 @@ Tailscale is the private door. The hub Caddy name serves Komodo and Dozzle. The 
 +-----------------------------------+----------------------------------------------------------------------------------------------------------------------------------+
 | A VM stops and starts             | Same disk, same identity, same SQLite volume.                                                                                    |
 +-----------------------------------+----------------------------------------------------------------------------------------------------------------------------------+
-| A VM is deleted and created again | A new Tailscale device. vmboot removes the old device first, so the hostname stays. The notes volume is gone with ``multi-app``. |
+| A VM is deleted and created again | A new Tailscale device. stratvm removes the old device first, so the hostname stays. The notes volume is gone with ``multi-app``. |
 +-----------------------------------+----------------------------------------------------------------------------------------------------------------------------------+
 
 
@@ -180,4 +180,4 @@ Limits
 ------
 
 
-This lab is one host and two VMs. vmboot will not place those VMs in a cloud account.
+This lab is one host and two VMs. stratvm will not place those VMs in a cloud account.

@@ -13,7 +13,7 @@
       "script": "run",
       "arguments": {
         "server": "multi-app",
-        "command": "vmboot guest sync-stacks --server multi-app --redeploy"
+        "command": "stratvm guest sync-stacks --server multi-app --redeploy"
       }
     }
   ],

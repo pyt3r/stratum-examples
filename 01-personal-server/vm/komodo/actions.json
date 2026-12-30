@@ -13,7 +13,7 @@
       "script": "run",
       "arguments": {
         "server": "personal-hub",
-        "command": "vmboot guest sync-stacks --redeploy"
+        "command": "stratvm guest sync-stacks --redeploy"
       }
     }
   ],

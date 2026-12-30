@@ -26,7 +26,7 @@ IMAGE = (
     "python:3.12.16-slim@"
     "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76"
 )
-VERSION = "0.0.20261228160637"
+VERSION = "0.0.20261230034856"
 
 
 def run(command, cwd=None, check=True, env=None):
@@ -75,14 +75,14 @@ def request_json(url, method="GET", payload=None):
 class PersonalServerLabTests(unittest.TestCase):
     def test_inventory_pins_and_names(self):
         text = (LAB / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
-        self.assertIn('box = "stratum/agent"', text)
+        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
+        self.assertIn('box = "stratvm/agent"', text)
         self.assertIn(f'box_version = "{VERSION}"', text)
         self.assertIn('core_vm = "hub"', text)
         self.assertIn('name_prefix = "personal"', text)
         self.assertIn('tailnet = "replace-with-tailnet"', text)
         req = (LAB / "requirements.txt").read_text().strip()
-        self.assertEqual(req, f"vmboot=={VERSION}")
+        self.assertEqual(req, f"stratvm=={VERSION}")
 
     def test_caddy_routes_notes_and_keeps_komodo(self):
         text = (LAB / "vm" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
@@ -107,7 +107,7 @@ class PersonalServerLabTests(unittest.TestCase):
         for name in ("notes-status", "notes-redeploy"):
             self.assertIn(name, names)
             self.assertIn(name, procedures)
-            self.assertFalse(name.startswith("vmboot-"))
+            self.assertFalse(name.startswith("stratvm-"))
         referenced = set()
         for procedure in payload["procedures"]:
             for stage in procedure["stages"]:
@@ -120,9 +120,9 @@ class PersonalServerLabTests(unittest.TestCase):
         self.assertTrue(referenced <= names)
         self.assertFalse((LAB / "vm" / "machines" / "hub" / "overlay").exists())
 
-    def test_render_with_pinned_vmboot(self):
-        vmboot = shutil.which("vmboot")
-        self.assertTrue(vmboot, "vmboot is not on PATH")
+    def test_render_with_pinned_stratvm(self):
+        stratvm = shutil.which("stratvm")
+        self.assertTrue(stratvm, "stratvm is not on PATH")
         with tempfile.TemporaryDirectory() as raw:
             lab = Path(raw) / "lab"
             shutil.copytree(
@@ -131,18 +131,18 @@ class PersonalServerLabTests(unittest.TestCase):
                 ignore=shutil.ignore_patterns("build", ".generated", ".vagrant", "secrets"),
             )
             env = os.environ.copy()
-            env["PATH"] = str(Path(vmboot).parent) + os.pathsep + env.get("PATH", "")
-            run([vmboot, "host", "render"], cwd=lab, env=env)
+            env["PATH"] = str(Path(stratvm).parent) + os.pathsep + env.get("PATH", "")
+            run([stratvm, "host", "render"], cwd=lab, env=env)
             guest_routes = (lab / "build" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
             self.assertIn("handle_path /notes*", guest_routes)
             vm_env = (lab / "vm" / "machines" / "hub" / ".generated" / "vm.env").read_text()
             self.assertIn("TS_HOSTNAME=personal-hub", vm_env)
             self.assertIn("TS_TAG=personal-hub", vm_env)
             self.assertIn("KOMODO_STACK_SERVERS=personal-hub", vm_env)
-            self.assertIn("STRATUM_PROFILES=hub,managed", vm_env)
+            self.assertIn("STRATVM_PROFILES=hub,managed", vm_env)
             generated = json.loads((lab / "vm" / "guest" / "komodo" / "actions.json").read_text())
             generated_names = {row["name"] for row in generated["actions"]}
-            self.assertIn("vmboot-pull-images-hub", generated_names)
+            self.assertIn("stratvm-pull-images-hub", generated_names)
             self.assertIn("notes-status", generated_names)
             self.assertIn("notes-redeploy", generated_names)
             assembled = json.loads((lab / "build" / "guest" / "komodo" / "actions.json").read_text())
@@ -151,7 +151,7 @@ class PersonalServerLabTests(unittest.TestCase):
             self.assertIn("notes-redeploy", assembled_names)
             self.assertIn("run", generated["scripts"])
             profile = json.loads((lab / "vm" / "machines" / "hub" / "profile.json").read_text())
-            self.assertEqual(profile["box"], "stratum/agent")
+            self.assertEqual(profile["box"], "stratvm/agent")
             self.assertEqual(profile["box_version"], VERSION)
 
     def test_notes_crud_and_sqlite(self):
@@ -366,13 +366,13 @@ def copy_lab(source):
 
 
 def render_lab(lab):
-    vmboot = shutil.which("vmboot")
-    if not vmboot:
-        raise AssertionError("vmboot is not on PATH")
+    stratvm = shutil.which("stratvm")
+    if not stratvm:
+        raise AssertionError("stratvm is not on PATH")
     env = os.environ.copy()
-    env["PATH"] = str(Path(vmboot).parent) + os.pathsep + env.get("PATH", "")
-    run([vmboot, "host", "render"], cwd=lab, env=env)
-    return vmboot
+    env["PATH"] = str(Path(stratvm).parent) + os.pathsep + env.get("PATH", "")
+    run([stratvm, "host", "render"], cwd=lab, env=env)
+    return stratvm
 
 
 class PersonalServerOptionalKomodoTests(unittest.TestCase):
@@ -398,7 +398,7 @@ class PersonalServerOptionalKomodoTests(unittest.TestCase):
             )
             render_lab(lab)
             vm_env = (lab / "vm" / "machines" / "hub" / ".generated" / "vm.env").read_text()
-            self.assertIn("STRATUM_PROFILES=\n", vm_env)
+            self.assertIn("STRATVM_PROFILES=\n", vm_env)
             self.assertNotIn("KOMODO_STACK_SERVERS", vm_env)
             self.assertFalse((lab / "vm" / "guest" / "komodo" / "actions.json").exists())
             guest_routes = (
@@ -412,14 +412,14 @@ class PersonalServerOptionalKomodoTests(unittest.TestCase):
 class MultiVmLabTests(unittest.TestCase):
     def test_inventory_pins_two_vms_and_app_stack_server(self):
         text = (MULTI / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn(f'box_version = "{VERSION}"', text)
         self.assertIn('core_vm = "hub"', text)
         self.assertIn('name_prefix = "multi"', text)
         self.assertIn('name = "hub"', text)
         self.assertIn('name = "app"', text)
         req = (MULTI / "requirements.txt").read_text().strip()
-        self.assertEqual(req, f"vmboot=={VERSION}")
+        self.assertEqual(req, f"stratvm=={VERSION}")
 
     def test_app_overlay_serves_notes(self):
         text = (
@@ -438,8 +438,8 @@ class MultiVmLabTests(unittest.TestCase):
             app = (lab / "vm" / "machines" / "app" / ".generated" / "vm.env").read_text()
             self.assertIn("TS_HOSTNAME=multi-hub", hub)
             self.assertIn("TS_HOSTNAME=multi-app", app)
-            self.assertIn("STRATUM_PROFILES=hub,managed", hub)
-            self.assertIn("STRATUM_PROFILES=managed", app)
+            self.assertIn("STRATVM_PROFILES=hub,managed", hub)
+            self.assertIn("STRATVM_PROFILES=managed", app)
             self.assertIn("KOMODO_STACK_SERVERS=multi-app", hub)
             self.assertNotIn("KOMODO_STACK_SERVERS=multi-hub", hub)
             generated = json.loads((lab / "vm" / "guest" / "komodo" / "actions.json").read_text())
@@ -455,11 +455,11 @@ class MultiVmLabTests(unittest.TestCase):
 class RecoveryLabTests(unittest.TestCase):
     def test_inventory_pins_and_crash_files(self):
         text = (RECOVER / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn(f'box_version = "{VERSION}"', text)
         self.assertIn('core_vm = "hub"', text)
         self.assertIn('name_prefix = "recover"', text)
-        self.assertEqual((RECOVER / "requirements.txt").read_text().strip(), f"vmboot=={VERSION}")
+        self.assertEqual((RECOVER / "requirements.txt").read_text().strip(), f"stratvm=={VERSION}")
         compose = (RECOVER / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
         self.assertIn("notes-data:/data", compose)
         self.assertIn("/work/recover/stacks/notes/app", compose)
@@ -471,7 +471,7 @@ class RecoveryLabTests(unittest.TestCase):
         self.assertEqual(names, {"notes-status", "notes-crash", "notes-recovery-drill"})
         self.assertFalse((RECOVER / "vm" / "machines" / "hub" / "overlay").exists())
 
-    def test_render_with_pinned_vmboot(self):
+    def test_render_with_pinned_stratvm(self):
         raw, lab = copy_lab(RECOVER)
         try:
             render_lab(lab)
@@ -661,18 +661,18 @@ class RecoveryLabTests(unittest.TestCase):
 class DevelopmentLabTests(unittest.TestCase):
     def test_inventory_mounts_and_has_no_overlay(self):
         text = (DEV / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn('core_vm = "dev"', text)
         self.assertIn('name_prefix = "devlab"', text)
         self.assertIn('sync = "mount"', text)
-        self.assertEqual((DEV / "requirements.txt").read_text().strip(), f"vmboot=={VERSION}")
+        self.assertEqual((DEV / "requirements.txt").read_text().strip(), f"stratvm=={VERSION}")
         self.assertFalse((DEV / "vm" / "machines" / "dev" / "overlay").exists())
         html = (DEV / "vm" / "guest" / "stacks" / "notes" / "app" / "index.html").read_text()
         self.assertIn("Edit this sentence on the host, then reload the page.", html)
         compose = (DEV / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
         self.assertIn("/work/devlab/stacks/notes/app", compose)
 
-    def test_render_with_pinned_vmboot(self):
+    def test_render_with_pinned_stratvm(self):
         raw, lab = copy_lab(DEV)
         try:
             render_lab(lab)
@@ -691,8 +691,8 @@ class DevelopmentLabTests(unittest.TestCase):
 class PrivateRegistryLabTests(unittest.TestCase):
     def test_inventory_registry_fields_and_artifacts(self):
         text = (REGISTRY / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
-        self.assertIn('vmboot_source = "ghcr"', text)
+        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
+        self.assertIn('stratvm_source = "ghcr"', text)
         self.assertIn('image_source = "registry"', text)
         self.assertIn('registry_vm = "registry"', text)
         self.assertIn('image_namespace = "registry"', text)
@@ -702,13 +702,13 @@ class PrivateRegistryLabTests(unittest.TestCase):
         self.assertIn('name = "app"', text)
         self.assertIn('path = "packages/notes"', text)
         self.assertIn('context = "web/notes"', text)
-        self.assertEqual((REGISTRY / "requirements.txt").read_text().strip(), f"vmboot=={VERSION}")
+        self.assertEqual((REGISTRY / "requirements.txt").read_text().strip(), f"stratvm=={VERSION}")
         dockerfile = (REGISTRY / "web" / "notes" / "Dockerfile").read_text()
         self.assertIn("PACKAGE_INDEX_URL", dockerfile)
         self.assertIn("PACKAGE_VERSION", dockerfile)
         self.assertIn("IMAGE_VERSION", dockerfile)
         compose = (REGISTRY / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
-        self.assertIn("STRATUM_IMAGE_NOTES", compose)
+        self.assertIn("STRATVM_IMAGE_NOTES", compose)
         self.assertNotIn("/app:ro", compose)
         self.assertTrue((REGISTRY / "packages" / "notes" / "pyproject.toml").is_file())
         overlay = (REGISTRY / "vm" / "machines" / "registry" / "overlay" / "stacks" / "list").read_text()
@@ -737,19 +737,19 @@ class PrivateRegistryLabTests(unittest.TestCase):
             app = (lab / "vm" / "machines" / "app" / ".generated" / "vm.env").read_text()
             self.assertIn("TS_HOSTNAME=registry-registry", registry)
             self.assertIn("TS_HOSTNAME=registry-app", app)
-            self.assertIn("STRATUM_PROFILES=registry", registry)
+            self.assertIn("STRATVM_PROFILES=registry", registry)
             self.assertIn("ROUTES_FILE=routes-registry.Caddyfile", registry)
-            self.assertIn("STRATUM_PROFILES=\n", app)
+            self.assertIn("STRATVM_PROFILES=\n", app)
             self.assertNotIn("KOMODO_STACK_SERVERS", app)
             self.assertIn(
-                "STRATUM_IMAGE_NOTES=registry-registry.replace-with-tailnet.ts.net/registry/notes:latest",
+                "STRATVM_IMAGE_NOTES=registry-registry.replace-with-tailnet.ts.net/registry/notes:latest",
                 app,
             )
-            self.assertIn("STRATUM_REGISTRY=registry-registry.replace-with-tailnet.ts.net", app)
+            self.assertIn("STRATVM_REGISTRY=registry-registry.replace-with-tailnet.ts.net", app)
             assembled = (
                 lab / "build" / "guest" / "stacks" / "notes" / "compose.yaml"
             ).read_text()
-            self.assertIn("STRATUM_IMAGE_NOTES", assembled)
+            self.assertIn("STRATVM_IMAGE_NOTES", assembled)
         finally:
             raw.cleanup()
 
@@ -757,9 +757,9 @@ class PrivateRegistryLabTests(unittest.TestCase):
 class HomeOpsLabTests(unittest.TestCase):
     def test_inventory_and_dashboard_files(self):
         text = (HOME / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn('name_prefix = "homeops"', text)
-        self.assertEqual((HOME / "requirements.txt").read_text().strip(), f"vmboot=={VERSION}")
+        self.assertEqual((HOME / "requirements.txt").read_text().strip(), f"stratvm=={VERSION}")
         routes = (HOME / "vm" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
         self.assertIn("handle_path /home*", routes)
         payload = json.loads((HOME / "vm" / "komodo" / "actions.json").read_text())
@@ -767,7 +767,7 @@ class HomeOpsLabTests(unittest.TestCase):
         self.assertEqual(names, {"home-status", "home-restart-sensors", "home-redeploy"})
         self.assertNotIn("home-recovery-drill", names)
 
-    def test_render_with_pinned_vmboot(self):
+    def test_render_with_pinned_stratvm(self):
         raw, lab = copy_lab(HOME)
         try:
             render_lab(lab)
@@ -781,9 +781,9 @@ class HomeOpsLabTests(unittest.TestCase):
 class ColdChainLabTests(unittest.TestCase):
     def test_inventory_and_tower_files(self):
         text = (COLD / "vm" / "inventory.toml").read_text()
-        self.assertIn(f'vmboot_image = "pyt3r/vmboot:{VERSION}"', text)
+        self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
         self.assertIn('name_prefix = "coldchain"', text)
-        self.assertEqual((COLD / "requirements.txt").read_text().strip(), f"vmboot=={VERSION}")
+        self.assertEqual((COLD / "requirements.txt").read_text().strip(), f"stratvm=={VERSION}")
         routes = (COLD / "vm" / "guest" / "docker-admin" / "routes.Caddyfile").read_text()
         self.assertIn("handle_path /tower*", routes)
         payload = json.loads((COLD / "vm" / "komodo" / "actions.json").read_text())
@@ -791,7 +791,7 @@ class ColdChainLabTests(unittest.TestCase):
         self.assertEqual(names, {"tower-status", "tower-redeploy"})
         self.assertFalse((COLD / "vm" / "machines" / "hub" / "overlay").exists())
 
-    def test_render_with_pinned_vmboot(self):
+    def test_render_with_pinned_stratvm(self):
         raw, lab = copy_lab(COLD)
         try:
             render_lab(lab)

@@ -5,7 +5,7 @@ __pycache__/
 .venv/
 .venv*/
 
-# vmboot generated lab files. Each example is its own lab root.
+# stratvm generated lab files. Each example is its own lab root.
 **/build/
 **/.vscode/
 **/vm/builder/

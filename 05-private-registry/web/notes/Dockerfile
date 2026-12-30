@@ -7,8 +7,8 @@ RUN pip install --no-cache-dir --index-url "${PACKAGE_INDEX_URL}" \
       "notes==${PACKAGE_VERSION}"
 ARG IMAGE_VERSION
 LABEL org.opencontainers.image.version=$IMAGE_VERSION \
-      io.stratum.package.name=notes \
-      io.stratum.package.version=$PACKAGE_VERSION
+      io.stratvm.package.name=notes \
+      io.stratvm.package.version=$PACKAGE_VERSION
 ENV NOTES_DATA=/data
 ENV NOTES_HOST=0.0.0.0
 ENV NOTES_PORT=8080
