@@ -4,6 +4,8 @@ Private Registry
 
 A notes server whose image comes from a registry VM in this lab. The lab publishes its own wheel and image. vmboot stays on the public image, so this checkout does not need a sibling repo.
 
+This is a Stratum lab: the inventory describes the environment, and vmboot recreates it.
+
 This example boots **two** VMs: ``registry-registry`` and ``registry-app``. Each guest has its own Tailscale tag and OAuth client. There is no Komodo core.
 
 .. code-block:: text
@@ -33,13 +35,11 @@ What you need
 -------------
 
 
-- `Vagrant <https://developer.hashicorp.com/vagrant/install>`_
 - Python 3.12 or newer
 - Docker on this computer, for the image publish
 - `uv <https://docs.astral.sh/uv/>`_ on this computer, for the wheel publish
 - A Tailscale account
-- macOS: ``brew install qemu`` and ``vagrant plugin install vagrant-qemu --plugin-version 0.8.0``
-- Linux: ``sudo apt-get install -y qemu-system-x86 libvirt-daemon-system libvirt-clients``, membership in the ``libvirt`` group, and ``vagrant plugin install vagrant-libvirt --plugin-version 0.12.2``
+- Host tools from ``vmboot setup``, then ``vmboot doctor``
 
 The CLI, guest image, and box are pinned to ``0.0.20261228160637``. Guests pull ``pyt3r/vmboot:0.0.20261228160637``. This lab does not publish vmboot.
 
@@ -109,7 +109,7 @@ From this directory, install the pinned CLI:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot host create registry
+    .venv/bin/vmboot create registry
 
 
 The sidecar registers ``registry-registry``. Guest update starts the image registry and the Python index. Open ``https://registry-registry.<tailnet>.ts.net/`` to see the registry home page.
@@ -132,7 +132,7 @@ Publish python builds the notes wheel and copies it onto the registry. Publish i
 
 .. code-block:: bash
 
-    .venv/bin/vmboot host create app
+    .venv/bin/vmboot create app
 
 
 The guest pulls ``registry-registry.<tailnet>.ts.net/registry/notes:latest``. Because this lab has no ``core_vm``, create starts the listed stack on ``app`` itself. Caddy on that guest serves the app. The compose file does not bind-mount the app source.
@@ -156,8 +156,8 @@ Stop and start the app VM:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot host stop app
-    .venv/bin/vmboot host start app
+    .venv/bin/vmboot stop app
+    .venv/bin/vmboot start app
 
 
 A stop and start keeps the same disk and the same Tailscale identity. The note you added is still there.
@@ -166,8 +166,8 @@ Delete the VMs when you are finished:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot host delete app
-    .venv/bin/vmboot host delete registry
+    .venv/bin/vmboot delete app
+    .venv/bin/vmboot delete registry
 
 
 How it works

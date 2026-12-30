@@ -1,7 +1,9 @@
 stratum-examples
 ================
 
-Worked labs for `vmboot <https://github.com/pyt3r/stratum-vmboot>`_. Stratum is a local-first infrastructure platform for self-hosting, homelabs, and reproducible environments. Each directory is its own lab root, with its own inventory, guest overlay, and secrets.
+Stratum is a way to run notes, photos, home automation, or a small private lab on machines you control, without rebuilding the setup from memory. These worked labs show what that platform enables, starting with a personal notes server. `vmboot <https://github.com/pyt3r/stratum-vmboot>`_ is the lifecycle CLI. Each directory is its own lab root, with its own inventory, guest overlay, and secrets.
+
+A private server usually starts as a one-off VM, OS packages, remote access, Docker, and a rebuild from memory. Describe the environment once, then provision, connect, and deploy through a repeatable workflow.
 
 
 .. badges
@@ -33,10 +35,12 @@ Worked labs for `vmboot <https://github.com/pyt3r/stratum-vmboot>`_. Stratum is 
 The shared workflow is:
 
 #. **Define** the lab in ``vm/inventory.toml``, the guest overlay, and any lab Komodo actions.
-#. **Provision** the VM with ``vmboot host create``.
+#. **Provision** the VM with ``vmboot create <vm>``.
 #. **Configure** Tailscale, Caddy, and the guest stack from that inventory.
 #. **Deploy** the app. A one-VM lab deploys its own stacks when create finishes.
-#. **Operate** the guest: open the app, stop and start, then delete when you are done.
+#. **Operate** the guest: ``vmboot open <vm>``, ``vmboot stop`` / ``vmboot start <vm>``, then ``vmboot delete <vm>`` when you are done.
+
+``vmboot host create hub`` is the same command as ``vmboot create hub``. Lab-only internals such as ``vmboot host publish`` stay on the ``host`` path.
 
 +---------------------------------------------------------+----------------------------------------------------------------------------------------------------+
 | Example                                                 | What it boots                                                                                      |
@@ -56,7 +60,7 @@ The shared workflow is:
 | `07-cold-chain <07-cold-chain/README.rst>`_             | One VM with a refrigerated-shipment control tower.                                                 |
 +---------------------------------------------------------+----------------------------------------------------------------------------------------------------+
 
-Start with `01-personal-server/README.rst <01-personal-server/README.rst>`_. It walks through the inventory, Tailscale, creating the VM, the notes app, and stop/start persistence.
+Start with `01-personal-server/README.rst <01-personal-server/README.rst>`_. On macOS, install the CLI with ``brew install pyt3r/tap/vmboot``. Prepare the host with ``vmboot setup`` and ``vmboot doctor``, then follow that lab through the inventory, Tailscale, creating the VM, the notes app, and stop/start persistence.
 
 These examples pin vmboot, the guest image, and the ``stratum/agent`` box. Example ``05`` publishes its own notes wheel and image to the lab registry. The other labs do not publish images or cut releases. GitHub Actions renders each inventory and starts the app; it does not boot a VM.
 

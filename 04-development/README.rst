@@ -4,6 +4,8 @@ Development
 
 A notes server whose guest mounts this checkout. Edit a file on the host, reload the page, and the guest already has the change.
 
+This is a Stratum lab: the inventory describes the environment, and vmboot recreates it.
+
 This example boots **one** VM, ``devlab-dev``. The app does not get its own tailnet device. Komodo stays on that VM, matching the first lab.
 
 .. code-block:: text
@@ -36,11 +38,9 @@ What you need
 -------------
 
 
-- `Vagrant <https://developer.hashicorp.com/vagrant/install>`_
 - Python 3.12 or newer
 - A Tailscale account
-- macOS: ``brew install qemu`` and ``vagrant plugin install vagrant-qemu --plugin-version 0.8.0``
-- Linux: ``sudo apt-get install -y qemu-system-x86 libvirt-daemon-system libvirt-clients``, membership in the ``libvirt`` group, and ``vagrant plugin install vagrant-libvirt --plugin-version 0.12.2``
+- Host tools from ``vmboot setup``, then ``vmboot doctor``
 
 The CLI, guest image, and box are pinned to ``0.0.20261228160637``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
 
@@ -110,8 +110,8 @@ From this directory, install the pinned CLI:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot host render
-    .venv/bin/vmboot host create dev
+    .venv/bin/vmboot render
+    .venv/bin/vmboot create dev
 
 
 On macOS, QEMU attaches the 9p shares with a ``mounts`` provisioner. Create starts the VM without running provisioners, so if create stops because ``/opt/devlab-generated/bootstrap.env`` is missing, mount the shares and finish the guest update:
@@ -119,12 +119,12 @@ On macOS, QEMU attaches the 9p shares with a ``mounts`` provisioner. Create star
 .. code-block:: bash
 
     (cd vm/machines/dev && vagrant provision --provision-with mounts)
-    .venv/bin/vmboot host update dev
+    .venv/bin/vmboot update dev
 
 
 The sidecar uses the OAuth client to mint a tagged auth key, registers ``devlab-dev`` as a tailnet device, and stores that identity in a Docker volume. Later starts reuse the volume. vmboot writes the Komodo admin password into ``secrets/vms/dev/komodo.env``. Because this lab has no other stack server, create also registers the notes stack on ``devlab-dev`` and deploys it.
 
-``vmboot host render`` writes ``vm/machines/dev/profile.json`` with absolute paths from this checkout. That file is generated and gitignored.
+``vmboot render`` writes ``vm/machines/dev/profile.json`` with absolute paths from this checkout. That file is generated and gitignored.
 
 4. Edit on the host
 -------------------
@@ -136,7 +136,7 @@ The sidecar uses the OAuth client to mint a tagged auth key, registers ``devlab-
 
    .. code-block:: bash
 
-       .venv/bin/vmboot host render
+       .venv/bin/vmboot render
 
 
 The guest mounts ``build/guest/``. Render copies the host edit into that tree, and the guest already sees it. Reload ``https://devlab-dev.<tailnet>.ts.net/notes/``. The new sentence is on the page.
@@ -145,8 +145,8 @@ The guest mounts ``build/guest/``. Render copies the host edit into that tree, a
 
    .. code-block:: bash
 
-       .venv/bin/vmboot host render
-       .venv/bin/vmboot host update dev
+       .venv/bin/vmboot render
+       .venv/bin/vmboot update dev
 
 
 Update skips rsync on a mounted guest. The guest already has the tree.
@@ -161,8 +161,8 @@ Stop and start the VM:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot host stop dev
-    .venv/bin/vmboot host start dev
+    .venv/bin/vmboot stop dev
+    .venv/bin/vmboot start dev
 
 
 A stop and start keeps the same disk and the same Tailscale identity. On macOS, start does not remount the 9p shares. If the guest comes back without ``/opt/devlab-generated``, run the mounts provisioner and update again:
@@ -170,14 +170,14 @@ A stop and start keeps the same disk and the same Tailscale identity. On macOS, 
 .. code-block:: bash
 
     (cd vm/machines/dev && vagrant provision --provision-with mounts)
-    .venv/bin/vmboot host update dev
+    .venv/bin/vmboot update dev
 
 
 Delete the VM when you are finished:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot host delete dev
+    .venv/bin/vmboot delete dev
 
 
 How it works
