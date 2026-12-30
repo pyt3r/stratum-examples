@@ -1,18 +1,18 @@
-# Lab inventory. vmboot host render writes vm/machines/<name>/profile.json from this file.
+# Lab inventory. stratvm host render writes vm/machines/<name>/profile.json from this file.
 # Tailscale hostnames are registry-registry and registry-app.
 # Tags are tag:registry-registry and tag:registry-app.
 # Set tailnet to your Tailscale tailnet name. On Linux, set hosts.local.platform to "linux".
-# This lab publishes the notes wheel and image. vmboot stays on the public GHCR image.
+# This lab publishes the notes wheel and image. stratvm stays on the public GHCR image.
 
 [lab]
 title = "Private Registry"
 tailnet = "replace-with-tailnet"
-vmboot_image = "pyt3r/vmboot:0.0.20261228160637"
-vmboot_source = "ghcr"
+stratvm_image = "pyt3r/stratvm:0.0.20261228160637"
+stratvm_source = "ghcr"
 image_source = "registry"
-box = "stratum/agent"
+box = "stratvm/agent"
 box_version = "0.0.20261228160637"
-public_boxes = "https://pyt3r.github.io/stratum-vmboot/boxes"
+public_boxes = "https://pyt3r.github.io/stratvm/boxes"
 image_namespace = "registry"
 ghcr_domain = "ghcr.io"
 ghcr_user = "replace-with-github-user"

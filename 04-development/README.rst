@@ -4,7 +4,7 @@ Development
 
 A notes server whose guest mounts this checkout. Edit a file on the host, reload the page, and the guest already has the change.
 
-This is a Stratum lab: the inventory describes the environment, and vmboot recreates it.
+This is a StratVM lab: the inventory describes the environment, and stratvm recreates it.
 
 This example boots **one** VM, ``devlab-dev``. The app does not get its own tailnet device. Komodo stays on that VM, matching the first lab.
 
@@ -40,7 +40,7 @@ What you need
 
 - Python 3.12 or newer
 - A Tailscale account
-- Host tools from ``vmboot setup``, then ``vmboot doctor``
+- Host tools from ``stratvm setup``, then ``stratvm doctor``
 
 The CLI, guest image, and box are pinned to ``0.0.20261228160637``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
 
@@ -110,8 +110,8 @@ From this directory, install the pinned CLI:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot render
-    .venv/bin/vmboot create dev
+    .venv/bin/stratvm render
+    .venv/bin/stratvm create dev
 
 
 On macOS, QEMU attaches the 9p shares with a ``mounts`` provisioner. Create starts the VM without running provisioners, so if create stops because ``/opt/devlab-generated/bootstrap.env`` is missing, mount the shares and finish the guest update:
@@ -119,12 +119,12 @@ On macOS, QEMU attaches the 9p shares with a ``mounts`` provisioner. Create star
 .. code-block:: bash
 
     (cd vm/machines/dev && vagrant provision --provision-with mounts)
-    .venv/bin/vmboot update dev
+    .venv/bin/stratvm update dev
 
 
-The sidecar uses the OAuth client to mint a tagged auth key, registers ``devlab-dev`` as a tailnet device, and stores that identity in a Docker volume. Later starts reuse the volume. vmboot writes the Komodo admin password into ``secrets/vms/dev/komodo.env``. Because this lab has no other stack server, create also registers the notes stack on ``devlab-dev`` and deploys it.
+The sidecar uses the OAuth client to mint a tagged auth key, registers ``devlab-dev`` as a tailnet device, and stores that identity in a Docker volume. Later starts reuse the volume. stratvm writes the Komodo admin password into ``secrets/vms/dev/komodo.env``. Because this lab has no other stack server, create also registers the notes stack on ``devlab-dev`` and deploys it.
 
-``vmboot render`` writes ``vm/machines/dev/profile.json`` with absolute paths from this checkout. That file is generated and gitignored.
+``stratvm render`` writes ``vm/machines/dev/profile.json`` with absolute paths from this checkout. That file is generated and gitignored.
 
 4. Edit on the host
 -------------------
@@ -136,7 +136,7 @@ The sidecar uses the OAuth client to mint a tagged auth key, registers ``devlab-
 
    .. code-block:: bash
 
-       .venv/bin/vmboot render
+       .venv/bin/stratvm render
 
 
 The guest mounts ``build/guest/``. Render copies the host edit into that tree, and the guest already sees it. Reload ``https://devlab-dev.<tailnet>.ts.net/notes/``. The new sentence is on the page.
@@ -145,8 +145,8 @@ The guest mounts ``build/guest/``. Render copies the host edit into that tree, a
 
    .. code-block:: bash
 
-       .venv/bin/vmboot render
-       .venv/bin/vmboot update dev
+       .venv/bin/stratvm render
+       .venv/bin/stratvm update dev
 
 
 Update skips rsync on a mounted guest. The guest already has the tree.
@@ -161,8 +161,8 @@ Stop and start the VM:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot stop dev
-    .venv/bin/vmboot start dev
+    .venv/bin/stratvm stop dev
+    .venv/bin/stratvm start dev
 
 
 A stop and start keeps the same disk and the same Tailscale identity. On macOS, start does not remount the 9p shares. If the guest comes back without ``/opt/devlab-generated``, run the mounts provisioner and update again:
@@ -170,21 +170,21 @@ A stop and start keeps the same disk and the same Tailscale identity. On macOS, 
 .. code-block:: bash
 
     (cd vm/machines/dev && vagrant provision --provision-with mounts)
-    .venv/bin/vmboot update dev
+    .venv/bin/stratvm update dev
 
 
 Delete the VM when you are finished:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot delete dev
+    .venv/bin/stratvm delete dev
 
 
 How it works
 ------------
 
 
-Tailscale is the private door. Caddy splits one HTTPS name into notes, Komodo, and Dozzle. Komodo deploys the notes stack onto this guest's Periphery. The guest work directory is a 9p mount of ``build/guest/``, which render assembles from vmboot's assets plus this lab's ``vm/guest/`` overlay. Compose bind-mounts ``/work/devlab/stacks/notes/app`` into the notes container, so the assembled ``index.html`` is the file the next page load reads.
+Tailscale is the private door. Caddy splits one HTTPS name into notes, Komodo, and Dozzle. Komodo deploys the notes stack onto this guest's Periphery. The guest work directory is a 9p mount of ``build/guest/``, which render assembles from stratvm's assets plus this lab's ``vm/guest/`` overlay. Compose bind-mounts ``/work/devlab/stacks/notes/app`` into the notes container, so the assembled ``index.html`` is the file the next page load reads.
 
 +-------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------+
 | What happened                       | What survives                                                                                                                            |
@@ -195,7 +195,7 @@ Tailscale is the private door. Caddy splits one HTTPS name into notes, Komodo, a
 +-------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------+
 | The VM stops and starts             | Same disk, same identity, same SQLite volume.                                                                                            |
 +-------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------+
-| The VM is deleted and created again | A new Tailscale device. vmboot removes the old device first, so the hostname stays ``devlab-dev``. The notes volume is gone with the VM. |
+| The VM is deleted and created again | A new Tailscale device. stratvm removes the old device first, so the hostname stays ``devlab-dev``. The notes volume is gone with the VM. |
 +-------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------+
 
 
@@ -209,4 +209,4 @@ Limits
 ------
 
 
-This lab is one host and one VM. Komodo, Caddy, and the app share one Tailscale sidecar, so every path on ``devlab-dev.<tailnet>.ts.net`` is the same device. vmboot will not place that VM in a cloud account. CI can render this inventory. It does not need a live 9p mount.
+This lab is one host and one VM. Komodo, Caddy, and the app share one Tailscale sidecar, so every path on ``devlab-dev.<tailnet>.ts.net`` is the same device. stratvm will not place that VM in a cloud account. CI can render this inventory. It does not need a live 9p mount.

@@ -2,9 +2,9 @@ Home Operations
 ===============
 
 
-A house dashboard on one VM. HVAC, leak, door, and alarm readings are simulated. Service health is live. Tailscale, Caddy, Komodo, and Dozzle share that VM. The dashboard is already up when ``vmboot create hub`` finishes.
+A house dashboard on one VM. HVAC, leak, door, and alarm readings are simulated. Service health is live. Tailscale, Caddy, Komodo, and Dozzle share that VM. The dashboard is already up when ``stratvm create hub`` finishes.
 
-This is a Stratum lab: the inventory describes the environment, and vmboot recreates it.
+This is a StratVM lab: the inventory describes the environment, and stratvm recreates it.
 
 This example boots **one** VM, ``homeops-hub``. The app does not get its own tailnet device. Recovery drills belong to example ``03``. This lab is the house board.
 
@@ -40,7 +40,7 @@ What you need
 
 - Python 3.12 or newer
 - A Tailscale account
-- Host tools from ``vmboot setup``, then ``vmboot doctor``
+- Host tools from ``stratvm setup``, then ``stratvm doctor``
 
 The CLI, guest image, and box are pinned to ``0.0.20261228160637``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
 
@@ -108,12 +108,12 @@ From this directory, install the pinned CLI:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot create hub
+    .venv/bin/stratvm create hub
 
 
-The sidecar uses the OAuth client to mint a tagged auth key, registers ``homeops-hub`` as a tailnet device, and stores that identity in a Docker volume. Later starts reuse the volume. vmboot writes the Komodo admin password into ``secrets/vms/hub/komodo.env``. Because this lab has no other stack server, create also registers the home stack on ``homeops-hub`` and deploys it.
+The sidecar uses the OAuth client to mint a tagged auth key, registers ``homeops-hub`` as a tailnet device, and stores that identity in a Docker volume. Later starts reuse the volume. stratvm writes the Komodo admin password into ``secrets/vms/hub/komodo.env``. Because this lab has no other stack server, create also registers the home stack on ``homeops-hub`` and deploys it.
 
-``vmboot render`` writes ``vm/machines/hub/profile.json`` with absolute paths from this checkout. That file is generated and gitignored.
+``stratvm render`` writes ``vm/machines/hub/profile.json`` with absolute paths from this checkout. That file is generated and gitignored.
 
 4. Monitor
 ----------
@@ -135,9 +135,9 @@ Stop, start, and delete when you are done:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot stop hub
-    .venv/bin/vmboot start hub
-    .venv/bin/vmboot delete hub
+    .venv/bin/stratvm stop hub
+    .venv/bin/stratvm start hub
+    .venv/bin/stratvm delete hub
 
 
 A stop and start keeps the same disk and the same Tailscale identity. The dashboard and the event history come back with the VM.
@@ -157,7 +157,7 @@ Tailscale is the private door. Caddy splits one HTTPS name into the dashboard, K
 +-------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------+
 | The VM stops and starts             | Same disk, same identity, same SQLite volume.                                                                                             |
 +-------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------+
-| The VM is deleted and created again | A new Tailscale device. vmboot removes the old device first, so the hostname stays ``homeops-hub``. The event volume is gone with the VM. |
+| The VM is deleted and created again | A new Tailscale device. stratvm removes the old device first, so the hostname stays ``homeops-hub``. The event volume is gone with the VM. |
 +-------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------+
 
 
@@ -165,10 +165,10 @@ Make it yours
 -------------
 
 
-Swap ``vm/guest/stacks/home/`` for your own Compose service, keep the Caddy route, and add Komodo actions in ``vm/komodo/actions.json``. A second VM is another ``[[vms]]`` block. Once another guest can take stacks, vmboot deploys those stacks there and leaves the core VM as the control plane.
+Swap ``vm/guest/stacks/home/`` for your own Compose service, keep the Caddy route, and add Komodo actions in ``vm/komodo/actions.json``. A second VM is another ``[[vms]]`` block. Once another guest can take stacks, stratvm deploys those stacks there and leaves the core VM as the control plane.
 
 Limits
 ------
 
 
-This lab is one host and one VM. Komodo, Caddy, and the app share one Tailscale sidecar, so every path on ``homeops-hub.<tailnet>.ts.net`` is the same device. vmboot will not place that VM in a cloud account.
+This lab is one host and one VM. Komodo, Caddy, and the app share one Tailscale sidecar, so every path on ``homeops-hub.<tailnet>.ts.net`` is the same device. stratvm will not place that VM in a cloud account.

@@ -3,7 +3,7 @@ name: notes
 
 services:
   notes:
-    image: ${STRATUM_IMAGE_NOTES:?set STRATUM_IMAGE_NOTES in .env}
+    image: ${STRATVM_IMAGE_NOTES:?set STRATVM_IMAGE_NOTES in .env}
     container_name: notes
     restart: unless-stopped
     environment:

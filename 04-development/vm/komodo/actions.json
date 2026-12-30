@@ -13,7 +13,7 @@
       "script": "run",
       "arguments": {
         "server": "devlab-dev",
-        "command": "vmboot guest sync-stacks --redeploy"
+        "command": "stratvm guest sync-stacks --redeploy"
       }
     }
   ],

@@ -2,9 +2,9 @@ Private Registry
 ================
 
 
-A notes server whose image comes from a registry VM in this lab. The lab publishes its own wheel and image. vmboot stays on the public image, so this checkout does not need a sibling repo.
+A notes server whose image comes from a registry VM in this lab. The lab publishes its own wheel and image. stratvm stays on the public image, so this checkout does not need a sibling repo.
 
-This is a Stratum lab: the inventory describes the environment, and vmboot recreates it.
+This is a StratVM lab: the inventory describes the environment, and stratvm recreates it.
 
 This example boots **two** VMs: ``registry-registry`` and ``registry-app``. Each guest has its own Tailscale tag and OAuth client. There is no Komodo core.
 
@@ -39,9 +39,9 @@ What you need
 - Docker on this computer, for the image publish
 - `uv <https://docs.astral.sh/uv/>`_ on this computer, for the wheel publish
 - A Tailscale account
-- Host tools from ``vmboot setup``, then ``vmboot doctor``
+- Host tools from ``stratvm setup``, then ``stratvm doctor``
 
-The CLI, guest image, and box are pinned to ``0.0.20261228160637``. Guests pull ``pyt3r/vmboot:0.0.20261228160637``. This lab does not publish vmboot.
+The CLI, guest image, and box are pinned to ``0.0.20261228160637``. Guests pull ``pyt3r/stratvm:0.0.20261228160637``. This lab does not publish stratvm.
 
 1. Define the lab
 -----------------
@@ -54,11 +54,11 @@ The inventory is the lab. The other files are the package, the image, and the no
 +===========+====================================================================================================================================================================+
 | Machines  | ``vm/inventory.toml`` names ``registry`` then ``app``, with ``registry_vm = "registry"`` and no ``core_vm``. Hostnames ``registry-registry`` and ``registry-app``. |
 +-----------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------+
-| Network   | The same inventory holds ``tailnet`` and ``name_prefix``. Registry URLs and ``STRATUM_REGISTRY`` come from that tailnet name.                                      |
+| Network   | The same inventory holds ``tailnet`` and ``name_prefix``. Registry URLs and ``STRATVM_REGISTRY`` come from that tailnet name.                                      |
 +-----------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | Artifacts | ``[[python]]`` is ``packages/notes``. ``[[images]]`` is ``web/notes``. The image installs that wheel.                                                              |
 +-----------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------+
-| Services  | ``vm/guest/stacks/notes/compose.yaml`` pulls ``${STRATUM_IMAGE_NOTES}``. Caddy on ``registry-app`` serves the app.                                                 |
+| Services  | ``vm/guest/stacks/notes/compose.yaml`` pulls ``${STRATVM_IMAGE_NOTES}``. Caddy on ``registry-app`` serves the app.                                                 |
 +-----------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
 
@@ -109,7 +109,7 @@ From this directory, install the pinned CLI:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot create registry
+    .venv/bin/stratvm create registry
 
 
 The sidecar registers ``registry-registry``. Guest update starts the image registry and the Python index. Open ``https://registry-registry.<tailnet>.ts.net/`` to see the registry home page.
@@ -120,8 +120,8 @@ The sidecar registers ``registry-registry``. Guest update starts the image regis
 
 .. code-block:: bash
 
-    .venv/bin/vmboot host publish python
-    .venv/bin/vmboot host publish image
+    .venv/bin/stratvm host publish python
+    .venv/bin/stratvm host publish image
 
 
 Publish python builds the notes wheel and copies it onto the registry. Publish image builds ``web/notes/Dockerfile`` with ``PACKAGE_INDEX_URL``, ``PACKAGE_VERSION``, and ``IMAGE_VERSION``, then pushes ``{registry}/registry/notes`` as the stamped tag and ``:latest``. Host Docker is required for that image publish. The Dockerfile installs the wheel from ``https://registry-registry.<tailnet>.ts.net/pypi/simple/``.
@@ -132,7 +132,7 @@ Publish python builds the notes wheel and copies it onto the registry. Publish i
 
 .. code-block:: bash
 
-    .venv/bin/vmboot create app
+    .venv/bin/stratvm create app
 
 
 The guest pulls ``registry-registry.<tailnet>.ts.net/registry/notes:latest``. Because this lab has no ``core_vm``, create starts the listed stack on ``app`` itself. Caddy on that guest serves the app. The compose file does not bind-mount the app source.
@@ -156,8 +156,8 @@ Stop and start the app VM:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot stop app
-    .venv/bin/vmboot start app
+    .venv/bin/stratvm stop app
+    .venv/bin/stratvm start app
 
 
 A stop and start keeps the same disk and the same Tailscale identity. The note you added is still there.
@@ -166,15 +166,15 @@ Delete the VMs when you are finished:
 
 .. code-block:: bash
 
-    .venv/bin/vmboot delete app
-    .venv/bin/vmboot delete registry
+    .venv/bin/stratvm delete app
+    .venv/bin/stratvm delete registry
 
 
 How it works
 ------------
 
 
-Tailscale is the private door. The registry guest serves ``/v2/`` and ``/pypi/``. Render writes ``STRATUM_REGISTRY`` and ``STRATUM_IMAGE_NOTES`` from the tailnet name. The app compose file pulls that image. Caddy on the unmanaged app guest serves notes at ``/``.
+Tailscale is the private door. The registry guest serves ``/v2/`` and ``/pypi/``. Render writes ``STRATVM_REGISTRY`` and ``STRATVM_IMAGE_NOTES`` from the tailnet name. The app compose file pulls that image. Caddy on the unmanaged app guest serves notes at ``/``.
 
 +-----------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | What happened                     | What survives                                                                                                                                                                                                                  |
@@ -183,7 +183,7 @@ Tailscale is the private door. The registry guest serves ``/v2/`` and ``/pypi/``
 +-----------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | A VM stops and starts             | Same disk, same identity, same SQLite volume.                                                                                                                                                                                  |
 +-----------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
-| A VM is deleted and created again | A new Tailscale device. vmboot removes the old device first, so the hostname stays. The notes volume is gone with ``registry-app``. Registry stores are snapshotted under ``build/registry/`` when the registry VM is deleted. |
+| A VM is deleted and created again | A new Tailscale device. stratvm removes the old device first, so the hostname stays. The notes volume is gone with ``registry-app``. Registry stores are snapshotted under ``build/registry/`` when the registry VM is deleted. |
 +-----------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
 
@@ -197,6 +197,6 @@ Limits
 ------
 
 
-This lab is one host and two VMs. vmboot will not place those VMs in a cloud account. CI renders this inventory and can import the package. It does not start the registry or publish.
+This lab is one host and two VMs. stratvm will not place those VMs in a cloud account. CI renders this inventory and can import the package. It does not start the registry or publish.
 
-The pinned CLI looks for a wheel filename that contains the stamped ``.dev`` version. Hatchling writes that version as ``.dev0``, so ``vmboot host publish python`` currently fails on this pin. Image publish needs that wheel on the registry first.
+The pinned CLI looks for a wheel filename that contains the stamped ``.dev`` version. Hatchling writes that version as ``.dev0``, so ``stratvm host publish python`` currently fails on this pin. Image publish needs that wheel on the registry first.
