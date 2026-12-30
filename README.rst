@@ -1,7 +1,7 @@
 stratum-examples
 ================
 
-Stratum is a way to run notes, photos, home automation, or a small private lab on machines you control, without rebuilding the setup from memory. These worked labs show what that platform enables, starting with a personal notes server. `vmboot <https://github.com/pyt3r/stratum-vmboot>`_ is the lifecycle CLI. Each directory is its own lab root, with its own inventory, guest overlay, and secrets.
+Stratum lets you run your own private cloud. Host the apps you choose, such as notes, photos, and private LLMs, on spare computers at home, a Linux server you rent, or a mix of both. These worked labs show what that platform enables, starting with a personal notes server. `vmboot <https://github.com/pyt3r/stratum-vmboot>`_ is the lifecycle CLI. Each directory is its own lab root, with its own inventory, guest overlay, and secrets.
 
 A private server usually starts as a one-off VM, OS packages, remote access, Docker, and a rebuild from memory. Describe the environment once, then provision, connect, and deploy through a repeatable workflow.
 
@@ -60,7 +60,7 @@ The shared workflow is:
 | `07-cold-chain <07-cold-chain/README.rst>`_             | One VM with a refrigerated-shipment control tower.                                                 |
 +---------------------------------------------------------+----------------------------------------------------------------------------------------------------+
 
-Start with `01-personal-server/README.rst <01-personal-server/README.rst>`_. On macOS, install the CLI with ``brew install pyt3r/tap/vmboot``. Prepare the host with ``vmboot setup`` and ``vmboot doctor``, then follow that lab through the inventory, Tailscale, creating the VM, the notes app, and stop/start persistence.
+Start with `01-personal-server/README.rst <01-personal-server/README.rst>`_. On macOS, install the CLI with ``brew install pyt3r/tap/vmboot``. Prepare the host with ``vmboot setup`` and ``vmboot doctor``, then follow that lab through the inventory, Tailscale, creating the VM, the notes app, and stop/start persistence. Guests are amd64 Debian. They run at full speed on Intel or AMD. On Apple Silicon, QEMU emulates that amd64 guest, so boot and app start are slower. The same box still boots. arm64 boxes are not supported.
 
 These examples pin vmboot, the guest image, and the ``stratum/agent`` box. Example ``05`` publishes its own notes wheel and image to the lab registry. The other labs do not publish images or cut releases. GitHub Actions renders each inventory and starts the app; it does not boot a VM.
 
