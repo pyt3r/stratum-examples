@@ -2,7 +2,7 @@
 # Tailscale hostname is devlab-dev. The tag is tag:devlab-dev.
 # Set tailnet to your Tailscale tailnet name.
 # sync = "mount" shares this checkout with the guest. Do not add vm/machines/dev/overlay.
-schema_version = 2
+schema_version = 0
 
 [lab]
 title = "Development"
@@ -11,9 +11,6 @@ core_vm = "dev"
 [tailscale]
 tailnet = "replace-with-tailnet"
 name_prefix = "devlab"
-
-[registry]
-stratvm_image = "pyt3r/stratvm:0.0.20261230134450"
 
 [boxes]
 default = "stratvm/agent"

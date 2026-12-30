@@ -1,7 +1,7 @@
 # Lab inventory. stratvm host render writes vm/machines/<name>/profile.json from this file.
 # Tailscale hostname is coldchain-hub. The tag is tag:coldchain-hub.
 # Set tailnet to your Tailscale tailnet name.
-schema_version = 2
+schema_version = 0
 
 [lab]
 title = "Cold Chain"
@@ -10,9 +10,6 @@ core_vm = "hub"
 [tailscale]
 tailnet = "replace-with-tailnet"
 name_prefix = "coldchain"
-
-[registry]
-stratvm_image = "pyt3r/stratvm:0.0.20261230134450"
 
 [boxes]
 default = "stratvm/agent"

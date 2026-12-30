@@ -49,7 +49,7 @@ The shared workflow is:
 +---------------------------------------------------------+----------------------------------------------------------------------------------------------------+
 | `04-development <04-development/README.rst>`_           | One VM with ``sync = "mount"``. Edit the notes page on the host and reload.                        |
 +---------------------------------------------------------+----------------------------------------------------------------------------------------------------+
-| `05-private-registry <05-private-registry/README.rst>`_ | A registry VM and an app VM. The lab publishes its own notes wheel and image. stratvm stays public. |
+| `05-private-registry <05-private-registry/README.rst>`_ | A registry VM and an app VM. The lab publishes its own notes wheel and image.                       |
 +---------------------------------------------------------+----------------------------------------------------------------------------------------------------+
 | `06-home-ops <06-home-ops/README.rst>`_                 | One VM with a house dashboard and simulated sensors.                                               |
 +---------------------------------------------------------+----------------------------------------------------------------------------------------------------+
@@ -58,9 +58,9 @@ The shared workflow is:
 
 Start with `01-personal-server/README.rst <01-personal-server/README.rst>`_. On macOS, install the CLI with ``brew install pyt3r/tap/stratvm``. Prepare the host with ``stratvm setup`` and ``stratvm doctor``, then follow that lab through the inventory, Tailscale, creating the VM, the notes app, and stop/start persistence. Guests are amd64 Debian. They run at full speed on Intel or AMD. On Apple Silicon, QEMU emulates that amd64 guest, so boot and app start are slower. The same box still boots. arm64 boxes are not supported.
 
-Each inventory uses ``schema_version = 2`` and lists only what differs from the stratvm defaults. The same files work on macOS and Linux, and ``stratvm validate`` checks an inventory after you edit it.
+Each inventory uses ``schema_version = 0`` and lists only what differs from the stratvm defaults. The same files work on macOS and Linux, and ``stratvm validate`` checks an inventory after you edit it.
 
-These examples pin stratvm, the guest image, and the ``stratvm/agent`` box. Example ``05`` publishes its own notes wheel and image to the lab registry. The other labs do not publish images or cut releases. GitHub Actions validates and renders each inventory and starts the app; it does not boot a VM.
+These examples pin stratvm and the ``stratvm/agent`` box. Each guest runs a copy of the pinned CLI. Example ``05`` publishes its own notes wheel and image to the lab registry. The other labs do not publish images or cut releases. GitHub Actions validates and renders each inventory and starts the app; it does not boot a VM.
 
 License
 -------
