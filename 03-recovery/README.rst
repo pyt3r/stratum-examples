@@ -40,7 +40,7 @@ What you need
 - A Tailscale account
 - Host tools from ``stratvm setup``, then ``stratvm doctor``
 
-The CLI, guest image, and box are pinned to ``0.0.20261228160637``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
+The CLI, guest image, and box are pinned to ``0.0.20261230034856``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
 
 1. Define the lab
 -----------------

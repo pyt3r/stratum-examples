@@ -7,11 +7,11 @@
 [lab]
 title = "Private Registry"
 tailnet = "replace-with-tailnet"
-stratvm_image = "pyt3r/stratvm:0.0.20261228160637"
+stratvm_image = "pyt3r/stratvm:0.0.20261230034856"
 stratvm_source = "ghcr"
 image_source = "registry"
 box = "stratvm/agent"
-box_version = "0.0.20261228160637"
+box_version = "0.0.20261230034856"
 public_boxes = "https://pyt3r.github.io/stratvm/boxes"
 image_namespace = "registry"
 ghcr_domain = "ghcr.io"
