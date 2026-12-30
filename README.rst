@@ -38,9 +38,9 @@ The shared workflow is:
 #. **Provision** the VM with ``vmboot create <vm>``.
 #. **Configure** Tailscale, Caddy, and the guest stack from that inventory.
 #. **Deploy** the app. A one-VM lab deploys its own stacks when create finishes.
-#. **Operate** the guest: ``vmboot open <vm>``, ``vmboot stop`` / ``vmboot start <vm>``, then ``vmboot delete <vm>`` when you are done.
+#. **Operate** the guest: ``vmboot status``, ``vmboot open <vm>``, ``vmboot stop`` / ``vmboot start <vm>``, then ``vmboot delete <vm>`` when you are done.
 
-``vmboot host create hub`` is the same command as ``vmboot create hub``. Lab-only internals such as ``vmboot host publish`` stay on the ``host`` path.
+``vmboot host create hub`` is the same command as ``vmboot create hub``. Lab-only internals such as ``vmboot host publish`` stay on the ``host`` path. Auth keys and tokens live in each lab's ``secrets/`` directory, which is gitignored. Inventory holds names, tags, and non-secret settings.
 
 +---------------------------------------------------------+----------------------------------------------------------------------------------------------------+
 | Example                                                 | What it boots                                                                                      |
