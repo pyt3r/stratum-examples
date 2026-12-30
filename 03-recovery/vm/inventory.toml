@@ -1,39 +1,23 @@
 # Lab inventory. stratvm host render writes vm/machines/<name>/profile.json from this file.
 # Tailscale hostname is recover-hub. The tag is tag:recover-hub.
-# Set tailnet to your Tailscale tailnet name. On Linux, set hosts.local.platform to "linux".
+# Set tailnet to your Tailscale tailnet name.
+schema_version = 2
 
 [lab]
 title = "Recovery"
-tailnet = "replace-with-tailnet"
-stratvm_image = "pyt3r/stratvm:0.0.20261230034856"
-stratvm_source = "ghcr"
-image_source = "ghcr"
-box = "stratvm/agent"
-box_version = "0.0.20261230034856"
-public_boxes = "https://pyt3r.github.io/stratvm/boxes"
-ghcr_domain = "ghcr.io"
-ghcr_user = "replace-with-github-user"
 core_vm = "hub"
+
+[tailscale]
+tailnet = "replace-with-tailnet"
 name_prefix = "recover"
 
-[guest]
-slug = "recover"
-work_dir = "/work/recover"
-compose_project = "recover-plane"
+[registry]
+stratvm_image = "pyt3r/stratvm:0.0.20261230034856"
 
-[hosts.local]
-platform = "darwin"
+[boxes]
+default = "stratvm/agent"
+version = "0.0.20261230034856"
 
 [[vms]]
 name = "hub"
-role = "hub"
-host = "local"
-order = 10
-sync = "copy"
-cpus = 2
 memory = 4096
-urls = [
-  "https://recover-hub.replace-with-tailnet.ts.net/notes/",
-  "https://recover-hub.replace-with-tailnet.ts.net/",
-  "https://recover-hub.replace-with-tailnet.ts.net/dozzle",
-]

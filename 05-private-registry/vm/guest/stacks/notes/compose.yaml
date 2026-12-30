@@ -29,7 +29,7 @@ services:
 
 networks:
   plane:
-    name: registry-plane_default
+    name: stratvm_default
     external: true
 
 volumes:

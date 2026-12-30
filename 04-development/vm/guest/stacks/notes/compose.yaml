@@ -14,7 +14,7 @@ services:
       NOTES_HOST: "0.0.0.0"
       NOTES_PORT: "8080"
     volumes:
-      - /work/devlab/stacks/notes/app:/app:ro
+      - /work/stratvm/stacks/notes/app:/app:ro
       - notes-data:/data
     networks:
       - plane
@@ -33,7 +33,7 @@ services:
 
 networks:
   plane:
-    name: devlab-plane_default
+    name: stratvm_default
     external: true
 
 volumes:

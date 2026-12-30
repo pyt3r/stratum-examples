@@ -1,57 +1,35 @@
 # Lab inventory. stratvm host render writes vm/machines/<name>/profile.json from this file.
 # Tailscale hostnames are registry-registry and registry-app.
 # Tags are tag:registry-registry and tag:registry-app.
-# Set tailnet to your Tailscale tailnet name. On Linux, set hosts.local.platform to "linux".
-# This lab publishes the notes wheel and image. stratvm stays on the public GHCR image.
+# Set tailnet to your Tailscale tailnet name.
+# This lab publishes the notes wheel and image. stratvm stays on the public image.
+schema_version = 2
 
 [lab]
 title = "Private Registry"
-tailnet = "replace-with-tailnet"
-stratvm_image = "pyt3r/stratvm:0.0.20261230034856"
-stratvm_source = "ghcr"
-image_source = "registry"
-box = "stratvm/agent"
-box_version = "0.0.20261230034856"
-public_boxes = "https://pyt3r.github.io/stratvm/boxes"
-image_namespace = "registry"
-ghcr_domain = "ghcr.io"
-ghcr_user = "replace-with-github-user"
 registry_vm = "registry"
+
+[tailscale]
+tailnet = "replace-with-tailnet"
 name_prefix = "registry"
 
-[guest]
-slug = "registry"
-work_dir = "/work/registry"
-compose_project = "registry-plane"
+[registry]
+source = "registry"
+namespace = "registry"
+stratvm_source = "public"
+stratvm_image = "pyt3r/stratvm:0.0.20261230034856"
 
-[hosts.local]
-platform = "darwin"
+[boxes]
+default = "stratvm/agent"
+version = "0.0.20261230034856"
 
 [[vms]]
 name = "registry"
-role = "registry"
-host = "local"
-order = 10
-sync = "copy"
 cpus = 1
 memory = 1024
-urls = [
-  "https://registry-registry.replace-with-tailnet.ts.net/",
-  "https://registry-registry.replace-with-tailnet.ts.net/pypi/",
-  "https://registry-registry.replace-with-tailnet.ts.net/images/",
-]
 
 [[vms]]
 name = "app"
-role = "app"
-host = "local"
-order = 20
-sync = "copy"
-cpus = 2
-memory = 2048
-urls = [
-  "https://registry-app.replace-with-tailnet.ts.net/",
-]
 
 [[python]]
 name = "notes"

@@ -62,9 +62,9 @@ The inventory is the lab. The other files are the package, the image, and the no
 +-----------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
 
-Set ``tailnet`` in ``vm/inventory.toml`` to your Tailscale tailnet name. It looks like ``tailxxxxxxx`` or ``example.ts.net`` without the ``.ts.net`` suffix. The inventory URLs still say ``replace-with-tailnet``; they are labels, and the guest hostname comes from ``name_prefix`` and the VM name.
+Set ``tailnet`` under ``[tailscale]`` in ``vm/inventory.toml`` to your Tailscale tailnet name. It looks like ``tailxxxxxxx`` or ``example.ts.net`` without the ``.ts.net`` suffix. stratvm builds each hostname from ``name_prefix`` and the VM name, and derives the URLs from that hostname, ``tailnet``, and the Caddy routes.
 
-On Linux, also set ``hosts.local.platform`` to ``"linux"``.
+The same file works on macOS and Linux. Settings the file leaves out use the stratvm defaults. Under ``[registry]``, ``source = "registry"`` puts the notes image on the lab registry, and ``stratvm_source = "public"`` keeps the stratvm guest image on Docker Hub. Run ``stratvm validate`` to check your edit.
 
 2. Connect
 ----------
@@ -141,7 +141,7 @@ The guest pulls ``registry-registry.<tailnet>.ts.net/registry/notes:latest``. Be
 -----------------
 
 
-Open:
+Open these URLs. ``stratvm status`` lists them while the VM is running:
 
 - ``https://registry-app.<tailnet>.ts.net/``
 - ``https://registry-registry.<tailnet>.ts.net/``

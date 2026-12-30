@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import unittest
 import urllib.error
 import urllib.request
@@ -76,8 +77,8 @@ class PersonalServerLabTests(unittest.TestCase):
     def test_inventory_pins_and_names(self):
         text = (LAB / "vm" / "inventory.toml").read_text()
         self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
-        self.assertIn('box = "stratvm/agent"', text)
-        self.assertIn(f'box_version = "{VERSION}"', text)
+        self.assertIn('default = "stratvm/agent"', text)
+        self.assertIn(f'version = "{VERSION}"', text)
         self.assertIn('core_vm = "hub"', text)
         self.assertIn('name_prefix = "personal"', text)
         self.assertIn('tailnet = "replace-with-tailnet"', text)
@@ -219,7 +220,7 @@ class PersonalServerLabTests(unittest.TestCase):
         compose = LAB / "vm" / "guest" / "stacks" / "notes" / "compose.yaml"
         app = LAB / "vm" / "guest" / "stacks" / "notes" / "app"
         project = "notes-validate"
-        network = "personal-plane_default"
+        network = "stratvm_default"
         run(["docker", "network", "create", network], check=False)
         with tempfile.TemporaryDirectory() as raw:
             override = Path(raw) / "override.yaml"
@@ -413,7 +414,7 @@ class MultiVmLabTests(unittest.TestCase):
     def test_inventory_pins_two_vms_and_app_stack_server(self):
         text = (MULTI / "vm" / "inventory.toml").read_text()
         self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
-        self.assertIn(f'box_version = "{VERSION}"', text)
+        self.assertIn(f'version = "{VERSION}"', text)
         self.assertIn('core_vm = "hub"', text)
         self.assertIn('name_prefix = "multi"', text)
         self.assertIn('name = "hub"', text)
@@ -427,8 +428,8 @@ class MultiVmLabTests(unittest.TestCase):
         ).read_text()
         self.assertIn("reverse_proxy notes:8080", text)
         compose = (MULTI / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
-        self.assertIn("/work/multi/stacks/notes/app", compose)
-        self.assertIn("multi-plane_default", compose)
+        self.assertIn("/work/stratvm/stacks/notes/app", compose)
+        self.assertIn("stratvm_default", compose)
 
     def test_render_deploys_stack_onto_app(self):
         raw, lab = copy_lab(MULTI)
@@ -456,13 +457,13 @@ class RecoveryLabTests(unittest.TestCase):
     def test_inventory_pins_and_crash_files(self):
         text = (RECOVER / "vm" / "inventory.toml").read_text()
         self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
-        self.assertIn(f'box_version = "{VERSION}"', text)
+        self.assertIn(f'version = "{VERSION}"', text)
         self.assertIn('core_vm = "hub"', text)
         self.assertIn('name_prefix = "recover"', text)
         self.assertEqual((RECOVER / "requirements.txt").read_text().strip(), f"stratvm=={VERSION}")
         compose = (RECOVER / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
         self.assertIn("notes-data:/data", compose)
-        self.assertIn("/work/recover/stacks/notes/app", compose)
+        self.assertIn("/work/stratvm/stacks/notes/app", compose)
         notes = (RECOVER / "vm" / "guest" / "stacks" / "notes" / "app" / "notes.py").read_text()
         self.assertIn('path == "/crash"', notes)
         self.assertIn("os._exit(1)", notes)
@@ -541,7 +542,7 @@ class RecoveryLabTests(unittest.TestCase):
         compose = RECOVER / "vm" / "guest" / "stacks" / "notes" / "compose.yaml"
         app = RECOVER / "vm" / "guest" / "stacks" / "notes" / "app"
         project = "notes-recovery"
-        network = "recover-plane_default"
+        network = "stratvm_default"
         run(["docker", "network", "create", network], check=False)
         with tempfile.TemporaryDirectory() as raw:
             override = Path(raw) / "override.yaml"
@@ -670,7 +671,7 @@ class DevelopmentLabTests(unittest.TestCase):
         html = (DEV / "vm" / "guest" / "stacks" / "notes" / "app" / "index.html").read_text()
         self.assertIn("Edit this sentence on the host, then reload the page.", html)
         compose = (DEV / "vm" / "guest" / "stacks" / "notes" / "compose.yaml").read_text()
-        self.assertIn("/work/devlab/stacks/notes/app", compose)
+        self.assertIn("/work/stratvm/stacks/notes/app", compose)
 
     def test_render_with_pinned_stratvm(self):
         raw, lab = copy_lab(DEV)
@@ -692,10 +693,10 @@ class PrivateRegistryLabTests(unittest.TestCase):
     def test_inventory_registry_fields_and_artifacts(self):
         text = (REGISTRY / "vm" / "inventory.toml").read_text()
         self.assertIn(f'stratvm_image = "pyt3r/stratvm:{VERSION}"', text)
-        self.assertIn('stratvm_source = "ghcr"', text)
-        self.assertIn('image_source = "registry"', text)
+        self.assertIn('stratvm_source = "public"', text)
+        self.assertIn('source = "registry"', text)
         self.assertIn('registry_vm = "registry"', text)
-        self.assertIn('image_namespace = "registry"', text)
+        self.assertIn('namespace = "registry"', text)
         self.assertIn('name_prefix = "registry"', text)
         self.assertNotIn("core_vm", text)
         self.assertIn('name = "registry"', text)
@@ -830,6 +831,45 @@ class ColdChainLabTests(unittest.TestCase):
                 raise AssertionError(f"tower did not become healthy: {last}")
             finally:
                 stop_process(proc)
+
+
+class InventorySchemaTests(unittest.TestCase):
+    LABS = (LAB, MULTI, RECOVER, DEV, REGISTRY, HOME, COLD)
+
+    def test_inventories_use_schema_v2_defaults(self):
+        for lab in self.LABS:
+            with self.subTest(lab=lab.name):
+                data = tomllib.loads((lab / "vm" / "inventory.toml").read_text())
+                self.assertEqual(data["schema_version"], 2)
+                self.assertNotIn("guest", data)
+                self.assertNotIn("hosts", data)
+                self.assertLessEqual(set(data["lab"]), {"title", "core_vm", "registry_vm"})
+                self.assertEqual(data["boxes"], {"default": "stratvm/agent", "version": VERSION})
+                for vm in data["vms"]:
+                    self.assertLessEqual(set(vm), {"name", "sync", "cpus", "memory"})
+
+    def test_validate_and_render_defaults(self):
+        stratvm = shutil.which("stratvm")
+        self.assertTrue(stratvm, "stratvm is not on PATH")
+        for source in self.LABS:
+            with self.subTest(lab=source.name):
+                raw, lab = copy_lab(source)
+                try:
+                    result = run([stratvm, "validate"], cwd=lab)
+                    warnings = [line for line in result.stdout.splitlines() if "Warning" in line]
+                    self.assertEqual(len(warnings), 1, result.stdout)
+                    self.assertIn("replace-with-tailnet", warnings[0])
+                    self.assertIn("schema version 2", result.stdout)
+                    render_lab(lab)
+                    data = tomllib.loads((lab / "vm" / "inventory.toml").read_text())
+                    tasks = (lab / ".vscode" / "tasks.json").read_text()
+                    for vm in data["vms"]:
+                        self.assertIn(f"Open Browser {vm['name']}", tasks)
+                        env = (lab / "vm" / "machines" / vm["name"] / ".generated" / "vm.env").read_text()
+                        self.assertIn("STRATVM_WORK=/work/stratvm\n", env)
+                        self.assertIn("COMPOSE_PROJECT_NAME=stratvm\n", env)
+                finally:
+                    raw.cleanup()
 
 
 if __name__ == "__main__":
