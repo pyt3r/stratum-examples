@@ -13,7 +13,7 @@ services:
       TOWER_HOST: "0.0.0.0"
       TOWER_PORT: "8080"
     volumes:
-      - /work/coldchain/stacks/tower/app:/app:ro
+      - /work/stratvm/stacks/tower/app:/app:ro
       - tower-data:/data
     networks:
       - plane
@@ -32,7 +32,7 @@ services:
 
 networks:
   plane:
-    name: coldchain-plane_default
+    name: stratvm_default
     external: true
 
 volumes:

@@ -48,7 +48,7 @@ Prepare the host with a current CLI. On macOS, install it with Homebrew. ``pipx 
     stratvm setup
     stratvm doctor
 
-The CLI, guest image, and box are pinned to ``0.0.20261230034856``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
+The CLI, guest image, and box are pinned to ``0.0.20261230134450``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
 
 1. Define the lab
 -----------------
@@ -69,9 +69,9 @@ The inventory is the lab. The other files are the notes server.
 +------------+----------------------------------------------------------------------------------------------------------------------------------+
 
 
-Set ``tailnet`` in ``vm/inventory.toml`` to your Tailscale tailnet name. It looks like ``tailxxxxxxx`` or ``example.ts.net`` without the ``.ts.net`` suffix. The inventory URLs still say ``replace-with-tailnet``; they are labels, and the guest hostname comes from ``name_prefix`` and the VM name.
+Set ``tailnet`` under ``[tailscale]`` in ``vm/inventory.toml`` to your Tailscale tailnet name. It looks like ``tailxxxxxxx`` or ``example.ts.net`` without the ``.ts.net`` suffix. stratvm builds each hostname from ``name_prefix`` and the VM name, and derives the URLs from that hostname, ``tailnet``, and the Caddy routes.
 
-On Linux, also set ``hosts.local.platform`` to ``"linux"``.
+The same file works on macOS and Linux. Settings the file leaves out use the stratvm defaults. Run ``stratvm validate`` to check your edit.
 
 2. Connect
 ----------
@@ -125,7 +125,7 @@ The sidecar uses the OAuth client to mint a tagged auth key, registers ``persona
 -----------------
 
 
-Open:
+Open these URLs. ``stratvm status`` lists them while the VM is running:
 
 - ``https://personal-hub.<tailnet>.ts.net/notes/``
 - ``https://personal-hub.<tailnet>.ts.net/``

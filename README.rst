@@ -58,7 +58,9 @@ The shared workflow is:
 
 Start with `01-personal-server/README.rst <01-personal-server/README.rst>`_. On macOS, install the CLI with ``brew install pyt3r/tap/stratvm``. Prepare the host with ``stratvm setup`` and ``stratvm doctor``, then follow that lab through the inventory, Tailscale, creating the VM, the notes app, and stop/start persistence. Guests are amd64 Debian. They run at full speed on Intel or AMD. On Apple Silicon, QEMU emulates that amd64 guest, so boot and app start are slower. The same box still boots. arm64 boxes are not supported.
 
-These examples pin stratvm, the guest image, and the ``stratvm/agent`` box. Example ``05`` publishes its own notes wheel and image to the lab registry. The other labs do not publish images or cut releases. GitHub Actions renders each inventory and starts the app; it does not boot a VM.
+Each inventory uses ``schema_version = 2`` and lists only what differs from the stratvm defaults. The same files work on macOS and Linux, and ``stratvm validate`` checks an inventory after you edit it.
+
+These examples pin stratvm, the guest image, and the ``stratvm/agent`` box. Example ``05`` publishes its own notes wheel and image to the lab registry. The other labs do not publish images or cut releases. GitHub Actions validates and renders each inventory and starts the app; it does not boot a VM.
 
 License
 -------

@@ -21,7 +21,7 @@ This example boots **one** VM, ``devlab-dev``. The app does not get its own tail
             +-- Caddy /dozzle  -> Dozzle
             +-- Komodo         -> Periphery -> notes stack
             |
-            +-- 9p mount of this checkout at /work/devlab
+            +-- 9p mount of this checkout at /work/stratvm
 
 
 What you get
@@ -42,7 +42,7 @@ What you need
 - A Tailscale account
 - Host tools from ``stratvm setup``, then ``stratvm doctor``
 
-The CLI, guest image, and box are pinned to ``0.0.20261230034856``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
+The CLI, guest image, and box are pinned to ``0.0.20261230134450``. There is no image build, registry VM, or GHCR token in this lab. The app is standard-library Python mounted into ``python:3.12.16-slim``.
 
 1. Define the lab
 -----------------
@@ -63,9 +63,9 @@ The inventory is the lab. The other files are the notes server.
 +------------+----------------------------------------------------------------------------------------------------------------------------------+
 
 
-Set ``tailnet`` in ``vm/inventory.toml`` to your Tailscale tailnet name. It looks like ``tailxxxxxxx`` or ``example.ts.net`` without the ``.ts.net`` suffix. The inventory URLs still say ``replace-with-tailnet``; they are labels, and the guest hostname comes from ``name_prefix`` and the VM name.
+Set ``tailnet`` under ``[tailscale]`` in ``vm/inventory.toml`` to your Tailscale tailnet name. It looks like ``tailxxxxxxx`` or ``example.ts.net`` without the ``.ts.net`` suffix. stratvm builds each hostname from ``name_prefix`` and the VM name, and derives the URLs from that hostname, ``tailnet``, and the Caddy routes.
 
-On Linux, also set ``hosts.local.platform`` to ``"linux"``.
+The same file works on macOS and Linux. Settings the file leaves out use the stratvm defaults. Run ``stratvm validate`` to check your edit.
 
 ``sync = "mount"`` shares this lab tree with the guest over 9p. A per-VM overlay cannot be combined with that mount, so this lab keeps every guest file in ``vm/guest/``.
 
@@ -184,7 +184,7 @@ How it works
 ------------
 
 
-Tailscale is the private door. Caddy splits one HTTPS name into notes, Komodo, and Dozzle. Komodo deploys the notes stack onto this guest's Periphery. The guest work directory is a 9p mount of ``build/guest/``, which render assembles from stratvm's assets plus this lab's ``vm/guest/`` overlay. Compose bind-mounts ``/work/devlab/stacks/notes/app`` into the notes container, so the assembled ``index.html`` is the file the next page load reads.
+Tailscale is the private door. Caddy splits one HTTPS name into notes, Komodo, and Dozzle. Komodo deploys the notes stack onto this guest's Periphery. The guest work directory is a 9p mount of ``build/guest/``, which render assembles from stratvm's assets plus this lab's ``vm/guest/`` overlay. Compose bind-mounts ``/work/stratvm/stacks/notes/app`` into the notes container, so the assembled ``index.html`` is the file the next page load reads.
 
 +-------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------+
 | What happened                       | What survives                                                                                                                            |
