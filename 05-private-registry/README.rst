@@ -41,7 +41,7 @@ What you need
 - A Tailscale account
 - Host tools from ``stratvm setup``, then ``stratvm doctor``
 
-The CLI, guest image, and box are pinned to ``0.0.20261230034856``. Guests pull ``pyt3r/stratvm:0.0.20261230034856``. This lab does not publish stratvm.
+The CLI, guest image, and box are pinned to ``0.0.20261230134450``. Guests pull ``pyt3r/stratvm:0.0.20261230134450``. This lab does not publish stratvm.
 
 1. Define the lab
 -----------------
