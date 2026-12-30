@@ -13,14 +13,10 @@ A private server usually starts as a one-off VM, OS packages, remote access, Doc
     :widths: 10 90
 
     * - tests
-      - |build| |coverage|
+      - |build|
 
 .. |build| image:: https://github.com/pyt3r/stratvm-examples/actions/workflows/validate.yml/badge.svg
     :alt: Build
-    :target: `GitHub Actions`_
-
-.. |coverage| image:: https://img.shields.io/endpoint?url=https://pyt3r.github.io/stratvm-examples/coverage.json
-    :alt: Coverage
     :target: `GitHub Actions`_
 
 .. end badges
