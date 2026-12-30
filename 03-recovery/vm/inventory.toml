@@ -13,7 +13,7 @@ name_prefix = "recover"
 
 [boxes]
 default = "stratvm/agent"
-version = "0.0.20261230134450"
+version = "0.0.20261230150349"
 
 [[vms]]
 name = "hub"

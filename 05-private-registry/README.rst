@@ -41,7 +41,7 @@ What you need
 - A Tailscale account
 - Host tools from ``stratvm setup``, then ``stratvm doctor``
 
-The CLI and box are pinned to ``0.0.20261230134450``. Guests run a copy of that CLI. This lab does not publish stratvm.
+The CLI and box are pinned to ``0.0.20261230150349``. Guests run a copy of that CLI. This lab does not publish stratvm.
 
 1. Define the lab
 -----------------

@@ -27,7 +27,7 @@ IMAGE = (
     "python:3.12.16-slim@"
     "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76"
 )
-VERSION = "0.0.20261230134450"
+VERSION = "0.0.20261230150349"
 
 
 def run(command, cwd=None, check=True, env=None):
